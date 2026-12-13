@@ -352,7 +352,7 @@ function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
    route that answers is remembered for the session. 502/503/504
    (SERVER_BUSY) are retried up to 8 attempts on direct/user routes. */
 var API_BASE = "https://lrchub.coreone.work";
-var userProxy = "";
+var userProxy = "https://fragrant-art-ddac.painapoi147.workers.dev/?url=";
 try {
   var q = new URLSearchParams(location.search);
   if (q.get("proxy")) userProxy = q.get("proxy");
