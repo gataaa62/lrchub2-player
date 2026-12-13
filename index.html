@@ -1,0 +1,1395 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>LRCHub2プレーヤー</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #0a0a10; color: #f5f5f7;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+    min-height: 100dvh;
+  }
+  button { font: inherit; cursor: pointer; }
+  input, textarea, select { font: inherit; }
+  .hidden { display: none !important; }
+
+  /* ---------- search view ---------- */
+  #searchView { max-width: 720px; margin: 0 auto; padding: 28px 18px calc(40px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+  #searchView h1 { font-size: 26px; margin: 6px 0 4px; letter-spacing: .01em; }
+  #searchView .sub { color: rgba(255,255,255,.55); font-size: 13.5px; margin: 0 0 22px; line-height: 1.6; }
+  .searchForm { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .searchForm label { display: block; font-size: 12px; color: rgba(255,255,255,.55); margin-bottom: 5px; }
+  .searchForm input {
+    width: 100%; min-height: 46px; padding: 10px 13px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); color: #fff;
+    font-size: 16px; outline: none;
+  }
+  .searchForm input:focus { border-color: rgba(255,255,255,.45); }
+  #searchBtn {
+    grid-column: 1 / -1; min-height: 50px; border: none; border-radius: 12px;
+    background: #fa2d48; color: #fff; font-size: 16px; font-weight: 700;
+  }
+  #searchBtn:disabled { opacity: .45; }
+  #status { min-height: 22px; margin: 14px 2px 4px; font-size: 13.5px; color: rgba(255,255,255,.7); line-height: 1.6; }
+  #status.error { color: #ff8fa0; }
+  #candidates { margin-top: 8px; }
+  .cand {
+    display: block; width: 100%; text-align: left; padding: 13px 14px; margin: 0 0 8px;
+    border: 1px solid rgba(255,255,255,.1); border-radius: 14px;
+    background: rgba(255,255,255,.05); color: #fff; min-height: 44px;
+  }
+  .cand:active { background: rgba(255,255,255,.12); }
+  .cand .t { font-size: 16px; font-weight: 700; line-height: 1.35; }
+  .cand .a { font-size: 13px; color: rgba(255,255,255,.6); margin-top: 2px; line-height: 1.4; }
+  .badges { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .badge {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    background: rgba(255,255,255,.1); color: rgba(255,255,255,.75);
+  }
+  .badge.hot { background: rgba(250,45,72,.25); color: #ffb3bf; }
+  details.panel {
+    margin-top: 26px; border: 1px solid rgba(255,255,255,.1); border-radius: 14px;
+    background: rgba(255,255,255,.04); padding: 4px 16px 14px;
+  }
+  details.panel summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; font-size: 15px; cursor: pointer; }
+  details.panel p { font-size: 13px; line-height: 1.75; color: rgba(255,255,255,.72); margin: 8px 0; }
+  details.panel code { background: rgba(255,255,255,.1); padding: 1px 5px; border-radius: 5px; font-size: 12px; }
+  details.panel pre {
+    background: #050508; border: 1px solid rgba(255,255,255,.12); border-radius: 10px;
+    padding: 12px; font-size: 11.5px; line-height: 1.55; color: #c9e7c9;
+    white-space: pre-wrap; word-break: break-all;
+  }
+  .rowBtns { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+  .ghostBtn {
+    min-height: 42px; padding: 8px 16px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06); color: #fff; font-size: 13.5px;
+  }
+  .ghostBtn:active { background: rgba(255,255,255,.16); }
+  .field { margin: 10px 0; }
+  .field label { display: block; font-size: 12px; color: rgba(255,255,255,.55); margin-bottom: 5px; }
+  .field input, .field textarea {
+    width: 100%; padding: 10px 13px; border-radius: 12px; min-height: 44px;
+    border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); color: #fff; font-size: 15px; outline: none;
+  }
+  .field textarea { min-height: 110px; resize: vertical; font-size: 13px; line-height: 1.6; }
+
+  /* ---------- player view ---------- */
+  #playerView { position: fixed; top: 0; left: 0; right: 0; height: 100dvh; max-height: 100dvh; z-index: 10; display: flex; flex-direction: column; overflow: hidden; background: #111; }
+  #bgWrap { position: absolute; inset: 0; overflow: hidden; }
+  #bgImg {
+    position: absolute; left: -60%; top: -60%; width: 220%; height: 220%;
+    object-fit: cover; object-position: center;
+    filter: blur(70px) saturate(1.7) brightness(.8);
+    transform: scale(1.15);
+  }
+  #bgFallback { position: absolute; inset: 0; background: linear-gradient(160deg, #3a3f5c, #17182b 55%, #0c0c16); }
+  #bgShade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.42), rgba(0,0,0,.18) 30%, rgba(0,0,0,.25) 70%, rgba(0,0,0,.55)); }
+  .chrome { transition: opacity .45s ease; }
+  #playerView.idle .chrome { opacity: 0; pointer-events: none; }
+  #pHeader {
+    position: relative; z-index: 3; display: flex; align-items: center; gap: 12px;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 8px;
+  }
+  #pThumb { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; background: rgba(255,255,255,.15); flex: none; box-shadow: 0 4px 16px rgba(0,0,0,.45); }
+  #pTitles { flex: 1; min-width: 0; }
+  #pTitle { font-size: 16.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+  #pArtist { font-size: 13px; color: rgba(255,255,255,.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hBtn {
+    flex: none; min-height: 40px; padding: 7px 13px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.3); background: rgba(0,0,0,.28); color: #fff; font-size: 12.5px;
+    backdrop-filter: blur(6px);
+  }
+  #videoArea { position: relative; z-index: 2; display: flex; justify-content: center; padding: 6px 16px 2px; }
+  #videoBox { width: min(100%, calc(34dvh * 16 / 9)); aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; box-shadow: 0 10px 34px rgba(0,0,0,.5); }
+  #videoBox iframe, #videoBox > div { width: 100%; height: 100%; border: 0; display: block; }
+  #lyrics {
+    position: relative; z-index: 2; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    padding: 30dvh 26px 36dvh; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
+            mask-image: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
+  }
+  #lyrics::-webkit-scrollbar { display: none; }
+  .line {
+    font-size: 21px; font-weight: 700; line-height: 1.4; color: rgba(255,255,255,.32);
+    padding: 9px 2px; cursor: pointer; transition: font-size .28s ease, color .28s ease;
+    text-shadow: 0 1px 10px rgba(0,0,0,.35); word-break: break-word;
+  }
+  .line.past { color: rgba(255,255,255,.52); }
+  .line.current { font-size: clamp(27px, 7.2vw, 38px); color: rgba(255,255,255,.35); }
+  .line .w { --p: 0%; }
+  .line.current .w {
+    background-image: linear-gradient(90deg, #fff var(--p), rgba(255,255,255,.34) var(--p));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: none;
+  }
+  .line .bgLine { display: block; font-size: .56em; font-weight: 600; color: rgba(205,208,230,.55); margin-top: 3px; }
+  .line.current .bgLine .w {
+    background-image: linear-gradient(90deg, #d7daff var(--p), rgba(205,208,230,.34) var(--p));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  #plainLyrics { font-size: 19px; font-weight: 600; line-height: 1.9; color: rgba(255,255,255,.85); white-space: pre-wrap; }
+  #pControls {
+    position: relative; z-index: 3; padding: 4px 22px calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+  #modeRow { display: flex; justify-content: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .modeBtn {
+    min-height: 38px; padding: 6px 15px; border-radius: 999px; font-size: 13px;
+    border: 1px solid rgba(255,255,255,.3); background: rgba(0,0,0,.28); color: rgba(255,255,255,.85);
+    backdrop-filter: blur(6px);
+  }
+  .modeBtn.on { background: #fff; color: #111; border-color: #fff; font-weight: 700; }
+  #subRow { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; min-height: 38px; }
+  .subBtn {
+    min-height: 38px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px;
+    border: 1px solid rgba(255,255,255,.28); background: rgba(0,0,0,.28); color: #fff; text-decoration: none;
+    display: inline-flex; align-items: center;
+  }
+  .subBtn.on { background: rgba(255,255,255,.85); color: #111; font-weight: 700; }
+  #subRow select {
+    min-height: 38px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28);
+    background: rgba(0,0,0,.4); color: #fff; padding: 4px 10px; font-size: 12.5px;
+  }
+  #seekWrap { padding: 8px 0 2px; cursor: pointer; touch-action: none; }
+  #seekTrack { position: relative; height: 6px; border-radius: 3px; background: rgba(255,255,255,.28); }
+  #seekFill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; border-radius: 3px; background: #fff; }
+  #seekKnob {
+    position: absolute; top: 50%; left: 0%; width: 15px; height: 15px; border-radius: 50%;
+    background: #fff; transform: translate(-50%, -50%); box-shadow: 0 1px 6px rgba(0,0,0,.5);
+  }
+  #timeRow { display: flex; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,.75); font-variant-numeric: tabular-nums; margin-top: 3px; }
+  #transport { display: flex; justify-content: center; align-items: center; gap: 26px; margin-top: 2px; }
+  .tBtn {
+    background: none; border: none; color: #fff; padding: 10px 14px; min-width: 64px; min-height: 64px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+    filter: drop-shadow(0 2px 8px rgba(0,0,0,.55));
+  }
+  .tBtn svg { width: 40px; height: 40px; fill: #fff; }
+  .tBtn.main svg { width: 54px; height: 54px; }
+  .tBtn .ten { font-size: 11px; font-weight: 700; margin-top: -4px; }
+  .tBtn:active { opacity: .6; }
+  #toast {
+    position: absolute; z-index: 5; left: 50%; bottom: 190px; transform: translateX(-50%);
+    max-width: min(92vw, 520px); background: rgba(20,20,28,.92); border: 1px solid rgba(255,255,255,.2);
+    color: #fff; font-size: 13.5px; line-height: 1.65; padding: 12px 16px; border-radius: 14px;
+    text-align: center; opacity: 0; pointer-events: none; transition: opacity .3s;
+  }
+  #toast.show { opacity: 1; }
+  #countdown {
+    position: absolute; z-index: 6; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 120px; font-weight: 800; color: #fff; text-shadow: 0 4px 40px rgba(0,0,0,.6);
+    pointer-events: none;
+  }
+  @media (min-width: 900px) {
+    #lyrics { padding-left: max(26px, calc(50vw - 430px)); padding-right: max(26px, calc(50vw - 430px)); }
+    #pControls { max-width: 860px; width: 100%; margin: 0 auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= search ================= -->
+<main id="searchView">
+  <h1>LRCHub2プレーヤー</h1>
+  <p class="sub">LRCHub2で歌詞を検索して、紐付けられたYouTube動画と同期再生します。</p>
+
+  <form class="searchForm" id="searchForm">
+    <div>
+      <label for="inTitle">曲名</label>
+      <input id="inTitle" type="text" placeholder="例: ライラック" autocomplete="off" />
+    </div>
+    <div>
+      <label for="inArtist">アーティスト</label>
+      <input id="inArtist" type="text" placeholder="例: Mrs. GREEN APPLE" autocomplete="off" />
+    </div>
+    <button id="searchBtn" type="submit">検索</button>
+  </form>
+
+  <p id="status" aria-live="polite"></p>
+  <div id="candidates"></div>
+
+  <details class="panel" id="manualPanel">
+    <summary>歌詞と動画を直接指定する</summary>
+    <p>LRCHub2に無い曲や、検索が使えないとき用です。単語タグ付き（<code>&lt;00:00.00&gt;</code>）・行タグ付きどちらのLRCでも貼れます。</p>
+    <div class="field">
+      <label for="manualTitle">曲名</label>
+      <input id="manualTitle" type="text" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="manualArtist">アーティスト</label>
+      <input id="manualArtist" type="text" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="manualVideo">YouTube URL または動画ID</label>
+      <input id="manualVideo" type="text" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="manualOffset">動画の何秒目で歌詞が始まるか（秒）</label>
+      <input id="manualOffset" type="number" step="0.1" value="0" />
+    </div>
+    <div class="field">
+      <label for="manualLrc">LRC歌詞</label>
+      <textarea id="manualLrc" placeholder="[00:00.00]&lt;00:00.00&gt;歌&lt;00:00.50&gt;詞..."></textarea>
+    </div>
+    <div class="rowBtns">
+      <button class="ghostBtn" id="manualPlayBtn" type="button">この内容で再生</button>
+    </div>
+  </details>
+
+  <details class="panel" id="hostPanel">
+    <summary>外部ホスティング用に書き出す / 接続設定</summary>
+    <p>このページは単一のHTMLファイルです。下のボタンで保存して、GitHub PagesやCloudflare Pagesなど通常のドメインに置けば、そのドメインからYouTube埋め込みを試せます。</p>
+    <div class="rowBtns">
+      <button class="ghostBtn" id="downloadBtn" type="button">このページをHTMLファイルとして保存</button>
+    </div>
+    <p>注意: LRCHub2のAPIは他ドメインからのブラウザfetchを許可するヘッダー（CORS）を返さないため、外部ドメインでは検索・歌詞取得がそのままでは通りません。そのため外部ドメインで検索・取得を使うには、下のコードをCloudflare Workers（無料）に置いて、そのURLをプロキシとして設定してください。</p>
+    <pre id="workerCode">export default {
+  async fetch(req) {
+    const url = new URL(req.url);
+    const target = url.searchParams.get("url");
+    if (!target || !target.startsWith("https://lrchub.coreone.work/")) {
+      return new Response("bad request", { status: 400 });
+    }
+    const res = await fetch(target, { headers: { Accept: "application/json" } });
+    const headers = new Headers(res.headers);
+    headers.set("Access-Control-Allow-Origin", "*");
+    return new Response(res.body, { status: res.status, headers });
+  }
+};</pre>
+    <div class="rowBtns">
+      <button class="ghostBtn" id="copyWorkerBtn" type="button">Workerコードをコピー</button>
+    </div>
+    <div class="field">
+      <label for="proxyInput">CORSプロキシURL（例: https://xxxx.workers.dev/?url=）</label>
+      <input id="proxyInput" type="text" placeholder="未設定ならLRCHub2へ直接接続します" autocomplete="off" />
+    </div>
+    <div class="rowBtns">
+      <button class="ghostBtn" id="proxyApplyBtn" type="button">プロキシを設定</button>
+    </div>
+    <p id="proxyState"></p>
+  </details>
+</main>
+
+<!-- ================= player ================= -->
+<section id="playerView" class="hidden" aria-label="プレーヤー">
+  <div id="bgWrap">
+    <div id="bgFallback"></div>
+    <img id="bgImg" alt="" class="hidden" />
+    <div id="bgShade"></div>
+  </div>
+
+  <header id="pHeader" class="chrome">
+    <img id="pThumb" alt="" />
+    <div id="pTitles">
+      <div id="pTitle"></div>
+      <div id="pArtist"></div>
+    </div>
+    <button class="hBtn" id="videoToggleBtn" type="button">動画を隠す</button>
+    <button class="hBtn" id="backBtn" type="button">他の曲を再生</button>
+  </header>
+
+  <div id="videoArea" class="hidden">
+    <div id="videoBox"><div id="ytPlayer"></div></div>
+  </div>
+
+  <div id="lyrics"></div>
+
+  <div id="pControls" class="chrome">
+    <div id="modeRow">
+      <button class="modeBtn" data-mode="embed" type="button">埋め込み</button>
+      <button class="modeBtn" data-mode="manual" type="button">手動同期</button>
+      <button class="modeBtn" data-mode="audio" type="button">音源ファイル</button>
+    </div>
+    <div id="subRow"></div>
+    <div id="seekWrap">
+      <div id="seekTrack"><div id="seekFill"></div><div id="seekKnob"></div></div>
+      <div id="timeRow"><span id="timeCur">0:00</span><span id="timeTotal">0:00</span></div>
+    </div>
+    <div id="transport">
+      <button class="tBtn" id="back10Btn" type="button" aria-label="10秒戻る">
+        <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg><span class="ten">10</span>
+      </button>
+      <button class="tBtn main" id="playBtn" type="button" aria-label="再生 / 一時停止">
+        <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        <svg id="pauseIcon" viewBox="0 0 24 24" class="hidden"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+      </button>
+      <button class="tBtn" id="fwd10Btn" type="button" aria-label="10秒進む">
+        <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg><span class="ten">10</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="toast" aria-live="polite"></div>
+  <div id="countdown" class="hidden"></div>
+  <audio id="audioEl" preload="auto" class="hidden"></audio>
+  <input id="audioFile" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" class="hidden" />
+</section>
+<script>
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function fmtTime(ms) {
+  if (!isFinite(ms) || ms < 0) ms = 0;
+  var s = Math.floor(ms / 1000);
+  var m = Math.floor(s / 60);
+  var r = s % 60;
+  return m + ":" + (r < 10 ? "0" : "") + r;
+}
+function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+/* ================= LRCHub2 API =================
+   The API sends no CORS headers, so from a normal hosting domain a
+   direct browser fetch is blocked. Routes are tried in order:
+   user-configured proxy (if set) -> direct. The first
+   route that answers is remembered for the session. 502/503/504
+   (SERVER_BUSY) are retried up to 8 attempts on direct/user routes. */
+var API_BASE = "https://lrchub.coreone.work";
+var userProxy = "";
+try {
+  var q = new URLSearchParams(location.search);
+  if (q.get("proxy")) userProxy = q.get("proxy");
+  if (q.get("api")) API_BASE = q.get("api").replace(/\/+$/, "");
+} catch (e) { /* ignore */ }
+var workingRoute = null; // route name that last succeeded
+
+function routeUrl(route, target) {
+  if (route === "direct") return target;
+  if (route === "user") {
+    return userProxy.indexOf("{url}") >= 0
+      ? userProxy.replace("{url}", encodeURIComponent(target))
+      : userProxy + encodeURIComponent(target);
+  }
+  return target;
+}
+function routeLabel(route) {
+  return { direct: "直接接続", user: "設定したプロキシ" }[route] || route;
+}
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+async function fetchJson(path, params, onRetry) {
+  var url = new URL(API_BASE + path);
+  Object.keys(params).forEach(function (k) { if (params[k]) url.searchParams.set(k, params[k]); });
+  var target = url.toString();
+  var routes = [];
+  if (userProxy) routes.push("user");
+  routes.push("direct");
+  if (workingRoute && routes.indexOf(workingRoute) > 0) {
+    routes = [workingRoute].concat(routes.filter(function (r) { return r !== workingRoute; }));
+  }
+  var lastErr = null;
+  for (var ri = 0; ri < routes.length; ri++) {
+    var route = routes[ri];
+    var maxAttempts = 8;
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      var res;
+      try {
+        var ctrl = new AbortController();
+        var timer = setTimeout(function () { ctrl.abort(); }, 25000);
+        res = await fetch(routeUrl(route, target), { headers: { Accept: "application/json" }, signal: ctrl.signal });
+        clearTimeout(timer);
+      } catch (err) {
+        lastErr = err; // CORS block or network failure: try next route
+        break;
+      }
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxAttempts - 1) {
+        if (onRetry) onRetry(attempt + 2, maxAttempts, route);
+        await sleep(Math.min(1200 * (attempt + 1), 5000));
+        continue;
+      }
+      if (!res.ok) {
+        lastErr = new Error("HTTP " + res.status);
+        break;
+      }
+      try {
+        var data = await res.json();
+        workingRoute = route;
+        return { data: data, route: route };
+      } catch (err) {
+        lastErr = err;
+        break;
+      }
+    }
+  }
+  throw lastErr || new Error("通信に失敗しました");
+}
+
+/* ================= LRC parsing =================
+   Ported from the verified server-side parser: dynamic word tags
+   <00:00.00>, line tags, [offset:], parenthesised 合いの手, and
+   harmony_lyrics "[line:N]text" references (1-based over timed
+   lines in original order, empty-body lines included). */
+var TS_RE = /^(\d+):(\d{2})(?:[.:](\d{1,3}))?$/;
+function parseTimestamp(tag) {
+  var m = TS_RE.exec(String(tag).trim());
+  if (!m) return null;
+  var frac = m[3] || "";
+  var fracMs = frac.length === 0 ? 0 : Number(frac) * (frac.length === 1 ? 100 : frac.length === 2 ? 10 : 1);
+  return Number(m[1]) * 60000 + Number(m[2]) * 1000 + fracMs;
+}
+function parseTimedLrc(text) {
+  var entries = [];
+  var offsetMs = 0;
+  String(text).split(/\r\n|\r|\n/).forEach(function (rawLine) {
+    var rest = rawLine;
+    var starts = [];
+    while (rest.charAt(0) === "[") {
+      var close = rest.indexOf("]");
+      if (close === -1) break;
+      var tag = rest.slice(1, close);
+      var ts = parseTimestamp(tag);
+      if (ts !== null) starts.push(ts);
+      else if (/^offset\s*:/i.test(tag)) {
+        var v = Number(tag.slice(tag.indexOf(":") + 1).trim());
+        if (isFinite(v)) offsetMs = v;
+      }
+      if (ts === null && !/^[A-Za-z#][^[\]]*:/.test(tag)) break;
+      rest = rest.slice(close + 1);
+    }
+    var segments = [];
+    var re = /<(\d+:\d{2}(?:[.:]\d{1,3})?)>/g;
+    var match, prevEnd = -1, prevStart = 0, preText = "";
+    while ((match = re.exec(rest)) !== null) {
+      var wts = parseTimestamp(match[1]);
+      if (wts === null) continue;
+      if (prevEnd === -1) preText = rest.slice(0, match.index);
+      else segments.push({ startMs: prevStart, text: rest.slice(prevEnd, match.index) });
+      prevStart = wts;
+      prevEnd = match.index + match[0].length;
+    }
+    if (prevEnd !== -1) segments.push({ startMs: prevStart, text: rest.slice(prevEnd) });
+    if (starts.length === 0) {
+      if (segments.length === 0) return;
+      starts.push(segments[0].startMs);
+    }
+    var firstStart = starts[0];
+    starts.forEach(function (start) {
+      var shift = start - firstStart;
+      var words = [], lineText = "";
+      if (segments.length > 0) {
+        if (preText.trim().length > 0) words.push({ startMs: start, endMs: start, text: preText });
+        segments.forEach(function (seg) {
+          if (seg.text.length > 0) words.push({ startMs: seg.startMs + shift, endMs: seg.startMs + shift, text: seg.text });
+        });
+        lineText = words.map(function (w) { return w.text; }).join("");
+      } else {
+        lineText = rest.trim();
+        if (lineText.length > 0) words = [{ startMs: start, endMs: start, text: lineText }];
+      }
+      entries.push({ startMs: start, text: lineText, words: words });
+    });
+  });
+  if (offsetMs !== 0) {
+    entries.forEach(function (e) {
+      e.startMs = Math.max(0, e.startMs - offsetMs);
+      e.words.forEach(function (w) { w.startMs = Math.max(0, w.startMs - offsetMs); w.endMs = w.startMs; });
+    });
+  }
+  return entries;
+}
+function nextStarts(entries) {
+  var sorted = entries.slice().sort(function (a, b) { return a.startMs - b.startMs; });
+  var map = new Map();
+  for (var i = 0; i < sorted.length - 1; i++) map.set(sorted[i], sorted[i + 1].startMs);
+  return map;
+}
+var LAST_WORD_CAP_MS = 3000;
+function lineEndMs(entry, nextStart) {
+  var last = entry.words[entry.words.length - 1];
+  var lastStart = last ? last.startMs : entry.startMs;
+  if (nextStart !== undefined && nextStart > lastStart) return Math.min(nextStart, lastStart + LAST_WORD_CAP_MS);
+  return lastStart + 1500;
+}
+function markBg(words) {
+  var inBg = false;
+  return words.map(function (w) {
+    if (w.text.indexOf("(") >= 0 || w.text.indexOf("（") >= 0) inBg = true;
+    var bg = inBg;
+    if (w.text.indexOf(")") >= 0 || w.text.indexOf("）") >= 0) inBg = false;
+    return { startMs: w.startMs, endMs: w.endMs, text: w.text, bg: bg };
+  });
+}
+function dynamicToKaraoke(entries) {
+  var next = nextStarts(entries);
+  var map = new Map();
+  entries.forEach(function (entry) {
+    if (entry.text.trim().length === 0 || entry.words.length === 0) return;
+    var end = lineEndMs(entry, next.get(entry));
+    var words = entry.words.map(function (w, i) {
+      var following = entry.words[i + 1];
+      return {
+        startMs: w.startMs,
+        endMs: following ? Math.max(w.startMs, following.startMs) : Math.max(w.startMs, end),
+        text: w.text
+      };
+    });
+    map.set(entry, { startMs: words[0].startMs, endMs: end, words: markBg(words) });
+  });
+  return map;
+}
+var EST_CAP_MS_PER_CHAR = 300;
+function syncedToKaraoke(entries) {
+  var next = nextStarts(entries);
+  var map = new Map();
+  entries.forEach(function (entry) {
+    var text = entry.text.trim();
+    if (text.length === 0) return;
+    var chars = Array.from(text);
+    var timedChars = chars.filter(function (ch) { return !/\s/.test(ch); }).length;
+    if (timedChars === 0) return;
+    var capSpan = timedChars * EST_CAP_MS_PER_CHAR;
+    var nextStart = next.get(entry);
+    var avail = nextStart !== undefined ? nextStart - entry.startMs : 0;
+    var span = avail > 0 ? Math.min(avail, capSpan) : capSpan;
+    if (span < timedChars) span = timedChars;
+    var words = [], k = 0;
+    chars.forEach(function (ch) {
+      if (/\s/.test(ch)) {
+        var at = entry.startMs + Math.round(span * k / timedChars);
+        words.push({ startMs: at, endMs: at, text: ch });
+      } else {
+        words.push({
+          startMs: entry.startMs + Math.round(span * k / timedChars),
+          endMs: entry.startMs + Math.round(span * (k + 1) / timedChars),
+          text: ch
+        });
+        k++;
+      }
+    });
+    map.set(entry, { startMs: entry.startMs, endMs: entry.startMs + span, words: markBg(words) });
+  });
+  return map;
+}
+function parseHarmony(text) {
+  var refs = [];
+  String(text || "").split(/\r\n|\r|\n/).forEach(function (rawLine) {
+    var m = /^\[line:(\d+)\]\s?(.*)$/.exec(rawLine.trim());
+    if (!m) return;
+    var body = (m[2] || "").trim();
+    if (body.length > 0) refs.push({ lineNo: Number(m[1]), text: body });
+  });
+  return refs;
+}
+function harmonyWords(text, startMs, endMs) {
+  var chars = Array.from(text);
+  var timed = chars.filter(function (ch) { return !/\s/.test(ch); }).length;
+  if (timed === 0) return [];
+  var span = Math.max(endMs - startMs, timed);
+  var words = [], k = 0;
+  chars.forEach(function (ch) {
+    if (/\s/.test(ch)) {
+      var at = startMs + Math.round(span * k / timed);
+      words.push({ startMs: at, endMs: at, text: ch, bg: true });
+    } else {
+      words.push({
+        startMs: startMs + Math.round(span * k / timed),
+        endMs: startMs + Math.round(span * (k + 1) / timed),
+        text: ch, bg: true
+      });
+      k++;
+    }
+  });
+  return words;
+}
+/* Build karaoke lines from raw lyric fields. Returns
+   { lines: [{startMs,endMs,words:[{startMs,endMs,text,bg}]}], plain } */
+function buildLines(dynamicRaw, syncedRaw, plainRaw, harmonyRaw) {
+  var dynamicEntries = dynamicRaw && dynamicRaw.trim() ? parseTimedLrc(dynamicRaw) : [];
+  var syncedEntries = syncedRaw && /\[\d+:\d{2}/.test(syncedRaw) ? parseTimedLrc(syncedRaw) : [];
+  var hasDynamic = dynamicEntries.some(function (e) { return e.text.trim().length > 0; });
+  var hasSynced = syncedEntries.some(function (e) { return e.text.trim().length > 0; });
+  var plainText = plainRaw && plainRaw.trim() ? plainRaw
+    : (syncedEntries.length === 0 && syncedRaw && syncedRaw.trim() ? syncedRaw : "");
+  var refEntries = hasDynamic ? dynamicEntries : hasSynced ? syncedEntries : [];
+  var lineByEntry = hasDynamic ? dynamicToKaraoke(dynamicEntries)
+    : hasSynced ? syncedToKaraoke(syncedEntries) : new Map();
+  var harmonyRefs = parseHarmony(harmonyRaw);
+  if (refEntries.length > 0) {
+    var next = nextStarts(refEntries);
+    var perLine = new Map();
+    harmonyRefs.forEach(function (ref) {
+      var entry = refEntries[ref.lineNo - 1];
+      if (!entry) return;
+      var line = lineByEntry.get(entry);
+      if (!line) {
+        var ns = next.get(entry);
+        var end = ns !== undefined && ns > entry.startMs
+          ? Math.min(ns, entry.startMs + LAST_WORD_CAP_MS) : entry.startMs + 2000;
+        line = { startMs: entry.startMs, endMs: end, words: [] };
+        lineByEntry.set(entry, line);
+      }
+      var already = perLine.get(line) || 0;
+      if (already > 0) line.words.push({ startMs: line.startMs, endMs: line.startMs, text: "\n", bg: true });
+      perLine.set(line, already + 1);
+      harmonyWords(ref.text, line.startMs, line.endMs).forEach(function (w) { line.words.push(w); });
+    });
+  }
+  var lines = Array.from(lineByEntry.values()).sort(function (a, b) { return a.startMs - b.startMs; });
+  return { lines: lines, plain: lines.length === 0 ? plainText.trim() : "", estimated: !hasDynamic && hasSynced };
+}
+var VIDEO_ID_RE = /^[A-Za-z0-9_-]{6,20}$/;
+function videoIdFromUrl(url) {
+  var m = /[?&]v=([A-Za-z0-9_-]{6,20})/.exec(url || "") ||
+          /(?:youtu\.be\/|\/embed\/|\/shorts\/)([A-Za-z0-9_-]{6,20})/.exec(url || "");
+  return m ? m[1] : "";
+}
+function parseVideoLinks(data) {
+  var raw = Array.isArray(data.video_links) ? data.video_links : [];
+  var out = [], seen = {};
+  raw.forEach(function (link) {
+    if (!link || typeof link !== "object") return;
+    var id = typeof link.video_id === "string" ? link.video_id : "";
+    if (!VIDEO_ID_RE.test(id)) id = videoIdFromUrl(link.video_url || "");
+    if (!VIDEO_ID_RE.test(id) || seen[id]) return;
+    seen[id] = true;
+    var off = Number(link.offset_ms);
+    out.push({
+      videoId: id,
+      title: link.title || "",
+      artist: link.artist || "",
+      offsetMs: isFinite(off) ? clamp(Math.round(off), -3600000, 3600000) : 0
+    });
+  });
+  if (out.length === 0 && typeof data.video_id === "string" && VIDEO_ID_RE.test(data.video_id)) {
+    var off2 = Number(data.offset_ms);
+    out.push({
+      videoId: data.video_id, title: data.track || data.title || "", artist: data.artist || "",
+      offsetMs: isFinite(off2) ? clamp(Math.round(off2), -3600000, 3600000) : 0
+    });
+  }
+  return out.slice(0, 10);
+}
+
+/* ================= search UI ================= */
+var statusEl = $("status");
+function setStatus(msg, isError) {
+  statusEl.textContent = msg || "";
+  statusEl.className = isError ? "error" : "";
+}
+function retryNote(action) {
+  return function (n, max, route) {
+    setStatus(action + "… サーバーが混雑しているため再試行しています（" + n + "/" + max + "回目・" + routeLabel(route) + "）");
+  };
+}
+var searching = false;
+$("searchForm").addEventListener("submit", async function (ev) {
+  ev.preventDefault();
+  if (searching) return;
+  var title = $("inTitle").value.trim();
+  var artist = $("inArtist").value.trim();
+  if (!title && !artist) { setStatus("曲名かアーティスト名を入力してください。", true); return; }
+  searching = true;
+  $("searchBtn").disabled = true;
+  $("candidates").innerHTML = "";
+  setStatus("LRCHub2を検索しています…");
+  try {
+    var r = await fetchJson("/api/search", { track: title, artist: artist, limit: "30" }, retryNote("検索中"));
+    var raw = Array.isArray(r.data.candidates) ? r.data.candidates : [];
+    var seen = {}, cands = [];
+    raw.forEach(function (c) {
+      if (!c || typeof c !== "object") return;
+      var t = c.track || c.title || "";
+      var a = c.artist || c.artist_name || "";
+      if (!t && !a) return;
+      var key = t + "\n" + a;
+      if (seen[key]) return;
+      seen[key] = true;
+      cands.push({
+        title: t, artist: a, album: c.album || "",
+        hasDynamic: c.has_dynamic === true, hasLrc: c.has_lrc === true,
+        hasPlain: c.has_plain === true, hasHarmony: c.has_harmony === true,
+        videoCount: typeof c.video_count === "number" ? c.video_count : 0
+      });
+    });
+    if (cands.length === 0) {
+      setStatus("候補が見つかりませんでした。曲名・アーティスト名を変えてお試しください。（" + routeLabel(r.route) + "）");
+    } else {
+      setStatus(cands.length + "件見つかりました。曲を選んでください。（" + routeLabel(r.route) + "）");
+      renderCandidates(cands);
+    }
+  } catch (err) {
+    setStatus("LRCHub2に接続できませんでした。外部ドメインではCORSで直接接続が遮断されるため、下の「接続設定」で自前のプロキシを設定するか、歌詞と動画を直接指定してください。", true);
+  } finally {
+    searching = false;
+    $("searchBtn").disabled = false;
+  }
+});
+function renderCandidates(cands) {
+  var wrap = $("candidates");
+  wrap.innerHTML = "";
+  cands.forEach(function (c) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cand";
+    var badges = "";
+    if (c.hasDynamic) badges += '<span class="badge hot">単語同期</span>';
+    else if (c.hasLrc) badges += '<span class="badge">行同期</span>';
+    else if (c.hasPlain) badges += '<span class="badge">歌詞のみ</span>';
+    if (c.hasHarmony) badges += '<span class="badge">合いの手</span>';
+    if (c.videoCount > 0) badges += '<span class="badge hot">YouTube動画 ' + c.videoCount + '件</span>';
+    btn.innerHTML =
+      '<div class="t">' + esc(c.title) + "</div>" +
+      '<div class="a">' + esc(c.artist) + (c.album ? " ／ " + esc(c.album) : "") + "</div>" +
+      (badges ? '<div class="badges">' + badges + "</div>" : "");
+    btn.addEventListener("click", function () { loadSong(c.title, c.artist); });
+    wrap.appendChild(btn);
+  });
+}
+var loadingSong = false;
+async function loadSong(title, artist) {
+  if (loadingSong) return;
+  loadingSong = true;
+  setStatus("「" + title + "」の歌詞を取得しています…");
+  try {
+    var r = await fetchJson("/api/lyrics", { track: title, artist: artist }, retryNote("取得中"));
+    var d = r.data;
+    var built = buildLines(d.dynamic_lrc || d.dynamic_lyrics || "", d.synced_lyrics || d.lyrics || "",
+                           d.plain_lyrics || "", d.harmony_lyrics || "");
+    if (built.lines.length === 0 && !built.plain) {
+      setStatus(d.instrumental
+        ? "この曲はインストゥルメンタルとして登録されています。"
+        : "歌詞が見つかりませんでした。", true);
+      return;
+    }
+    setStatus("");
+    openPlayer({
+      title: d.track || d.title || title,
+      artist: d.artist || d.artist_name || artist,
+      lines: built.lines,
+      plain: built.plain,
+      videos: parseVideoLinks(d)
+    });
+  } catch (err) {
+    setStatus("歌詞の取得に失敗しました。時間をおいて再度お試しください。", true);
+  } finally {
+    loadingSong = false;
+  }
+}
+
+/* manual entry */
+$("manualPlayBtn").addEventListener("click", function () {
+  var lrc = $("manualLrc").value;
+  var built = buildLines(lrc, lrc, "", "");
+  var plain = built.lines.length === 0 ? lrc.trim() : "";
+  if (built.lines.length === 0 && !plain) { setStatus("LRC歌詞を入力してください。", true); return; }
+  var vidRaw = $("manualVideo").value.trim();
+  var vid = VIDEO_ID_RE.test(vidRaw) ? vidRaw : videoIdFromUrl(vidRaw);
+  var offsetSec = Number($("manualOffset").value);
+  var videos = vid ? [{ videoId: vid, title: "", artist: "", offsetMs: isFinite(offsetSec) ? Math.round(offsetSec * 1000) : 0 }] : [];
+  setStatus("");
+  openPlayer({
+    title: $("manualTitle").value.trim() || "タイトル未設定",
+    artist: $("manualArtist").value.trim(),
+    lines: built.lines, plain: plain, videos: videos
+  });
+});
+
+/* hosting helpers */
+$("downloadBtn").addEventListener("click", function () {
+  var clone = document.documentElement.cloneNode(true);
+  clone.querySelectorAll("iframe").forEach(function (f) { f.remove(); });
+  var pv = clone.querySelector("#playerView");
+  if (pv) pv.classList.add("hidden");
+  var cand = clone.querySelector("#candidates");
+  if (cand) cand.innerHTML = "";
+  var st = clone.querySelector("#status");
+  if (st) st.textContent = "";
+  var html = "<!doctype html>\n" + clone.outerHTML;
+  var blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "lrchub2-player.html";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+});
+$("copyWorkerBtn").addEventListener("click", async function () {
+  try {
+    await navigator.clipboard.writeText($("workerCode").textContent);
+    $("copyWorkerBtn").textContent = "コピーしました";
+  } catch (e) {
+    $("copyWorkerBtn").textContent = "コピーできませんでした";
+  }
+  setTimeout(function () { $("copyWorkerBtn").textContent = "Workerコードをコピー"; }, 2000);
+});
+function showProxyState() {
+  $("proxyState").textContent = userProxy
+    ? "現在のプロキシ: " + userProxy + "（URLに ?proxy= を付けてブックマークすると次回も使えます）"
+    : "プロキシ未設定です。LRCHub2へ直接接続します。";
+  if (userProxy) $("proxyInput").value = userProxy;
+}
+$("proxyApplyBtn").addEventListener("click", function () {
+  userProxy = $("proxyInput").value.trim();
+  workingRoute = null;
+  showProxyState();
+  setStatus(userProxy ? "プロキシを設定しました。もう一度検索してください。" : "プロキシ設定を解除しました。");
+});
+showProxyState();
+
+/* ================= player ================= */
+var S = {
+  open: false, title: "", artist: "", lines: [], plain: "", videos: [], videoIdx: 0,
+  mode: "embed", playing: false, userAdjustMs: 0, videoShown: true,
+  currentLine: -1, follow: true, followTimer: 0, idleTimer: 0,
+  wordEls: [], lineEls: [], raf: 0, plainMode: false
+};
+var yt = { player: null, ready: false, loading: false, pollTimer: 0,
+           baseMs: 0, baseStamp: 0, rate: 1, durationMs: 0, state: -1,
+           pendingPlay: false, pendingSeekMs: null, readyTimer: 0, cuedId: "" };
+var manual = { baseMs: 0, stamp: 0, playing: false, countdownTimer: 0 };
+var audioEl = $("audioEl");
+var audioUrl = "";
+
+function currentVideo() { return S.videos[S.videoIdx] || null; }
+function linkOffsetMs() {
+  if (S.mode !== "embed") return 0;
+  var v = currentVideo();
+  return v ? v.offsetMs : 0;
+}
+/* lyric time = source time - link offset + user adjust
+   (LRCHub2 offset sign is flipped relative to naive addition) */
+function sourceToLyric(ms) { return ms - linkOffsetMs() + S.userAdjustMs; }
+function lyricToSource(ms) { return ms + linkOffsetMs() - S.userAdjustMs; }
+
+function openPlayer(song) {
+  S.title = song.title; S.artist = song.artist;
+  S.lines = song.lines; S.plain = song.plain; S.videos = song.videos;
+  S.videoIdx = 0; S.userAdjustMs = 0; S.currentLine = -1; S.follow = true;
+  S.plainMode = song.lines.length === 0;
+  S.mode = song.videos.length > 0 ? "embed" : "audio";
+  S.open = true;
+  $("pTitle").textContent = S.title;
+  $("pArtist").textContent = S.artist;
+  renderLyrics();
+  updateThumbAndBg();
+  $("searchView").classList.add("hidden");
+  $("playerView").classList.remove("hidden");
+  setMode(S.mode, true);
+  $("lyrics").scrollTop = 0;
+  startLoop();
+  pokeChrome();
+  if (S.videos.length === 0) toast("紐付けられたYouTube動画がありません。音源ファイルか手動同期で再生できます。");
+}
+function closePlayer() {
+  pauseAll();
+  S.open = false;
+  cancelAnimationFrame(S.raf);
+  $("playerView").classList.add("hidden");
+  $("searchView").classList.remove("hidden");
+}
+$("backBtn").addEventListener("click", closePlayer);
+
+function updateThumbAndBg() {
+  var v = currentVideo();
+  var thumb = $("pThumb"), bg = $("bgImg");
+  if (v) {
+    var url = "https://i.ytimg.com/vi/" + v.videoId + "/hqdefault.jpg";
+    thumb.src = url;
+    thumb.classList.remove("hidden");
+    bg.src = "https://i.ytimg.com/vi/" + v.videoId + "/maxresdefault.jpg";
+    bg.onerror = function () { bg.onerror = null; bg.src = url; };
+    bg.classList.remove("hidden");
+  } else {
+    thumb.removeAttribute("src");
+    bg.classList.add("hidden");
+    bg.removeAttribute("src");
+  }
+}
+
+/* ----- lyrics rendering ----- */
+function renderLyrics() {
+  var wrap = $("lyrics");
+  wrap.innerHTML = "";
+  S.wordEls = []; S.lineEls = [];
+  if (S.plainMode) {
+    var div = document.createElement("div");
+    div.id = "plainLyrics";
+    div.textContent = S.plain;
+    wrap.appendChild(div);
+    return;
+  }
+  S.lines.forEach(function (line, li) {
+    var el = document.createElement("div");
+    el.className = "line";
+    var mainWords = line.words.filter(function (w) { return !w.bg; });
+    var bgWords = line.words.filter(function (w) { return w.bg; });
+    var els = [];
+    if (mainWords.length > 0) {
+      mainWords.forEach(function (w) {
+        var sp = document.createElement("span");
+        sp.className = "w";
+        sp.textContent = w.text;
+        el.appendChild(sp);
+        els.push({ el: sp, word: w, lastP: -1 });
+      });
+    }
+    if (bgWords.length > 0) {
+      var groups = [[]];
+      bgWords.forEach(function (w) {
+        if (w.text === "\n") groups.push([]);
+        else groups[groups.length - 1].push(w);
+      });
+      groups.forEach(function (g) {
+        if (g.length === 0) return;
+        var bgEl = document.createElement("span");
+        bgEl.className = "bgLine";
+        g.forEach(function (w) {
+          var sp = document.createElement("span");
+          sp.className = "w";
+          sp.textContent = w.text;
+          bgEl.appendChild(sp);
+          els.push({ el: sp, word: w, lastP: -1 });
+        });
+        el.appendChild(bgEl);
+      });
+    }
+    if (mainWords.length === 0 && bgWords.length === 0) el.textContent = "♪";
+    el.addEventListener("click", function () {
+      if (suppressLineClick) return;
+      seekLyric(line.startMs);
+      play();
+      S.follow = true;
+      scrollToLine(li, true);
+      pokeChrome();
+    });
+    wrap.appendChild(el);
+    S.lineEls.push(el);
+    S.wordEls.push(els);
+  });
+}
+var suppressLineClick = false;
+var downPos = null;
+$("lyrics").addEventListener("pointerdown", function (e) {
+  downPos = { x: e.clientX, y: e.clientY };
+  suppressLineClick = false;
+  pauseFollow();
+});
+$("lyrics").addEventListener("pointermove", function (e) {
+  if (downPos && Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 12) suppressLineClick = true;
+});
+$("lyrics").addEventListener("wheel", pauseFollow, { passive: true });
+var programmaticScrollUntil = 0;
+$("lyrics").addEventListener("scroll", function () {
+  if (performance.now() > programmaticScrollUntil) pauseFollow();
+}, { passive: true });
+function pauseFollow() {
+  S.follow = false;
+  clearTimeout(S.followTimer);
+  S.followTimer = setTimeout(function () {
+    S.follow = true;
+    if (S.currentLine >= 0) scrollToLine(S.currentLine, true);
+  }, 3500);
+}
+function scrollToLine(li, smooth) {
+  var el = S.lineEls[li];
+  if (!el) return;
+  var wrap = $("lyrics");
+  var target = el.offsetTop - wrap.clientHeight * 0.38 + el.offsetHeight / 2;
+  programmaticScrollUntil = performance.now() + 700;
+  wrap.scrollTo({ top: Math.max(0, target), behavior: smooth ? "smooth" : "auto" });
+}
+
+/* ----- mode / sub controls ----- */
+function setMode(mode, silent) {
+  if (mode === "embed" && S.videos.length === 0) {
+    if (!silent) toast("紐付けられたYouTube動画がありません。手動同期か音源ファイルをお使いください。");
+    mode = "manual";
+  }
+  var wasPlaying = S.playing;
+  pauseAll();
+  S.mode = mode;
+  document.querySelectorAll(".modeBtn").forEach(function (b) {
+    b.classList.toggle("on", b.getAttribute("data-mode") === mode);
+  });
+  renderSubRow();
+  updateVideoArea();
+  if (mode === "embed") ensureYtPlayer();
+  updatePlayIcon();
+  pokeChrome();
+}
+document.querySelectorAll(".modeBtn").forEach(function (b) {
+  b.addEventListener("click", function () { setMode(b.getAttribute("data-mode")); });
+});
+function renderSubRow() {
+  var row = $("subRow");
+  row.innerHTML = "";
+  function btn(label, fn, on) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "subBtn" + (on ? " on" : ""); b.textContent = label;
+    b.addEventListener("click", fn);
+    row.appendChild(b);
+    return b;
+  }
+  if (S.mode === "embed" && S.videos.length > 1) {
+    S.videos.forEach(function (v, i) {
+      btn("動画" + (i + 1), function () { selectVideo(i); }, i === S.videoIdx);
+    });
+  }
+  if (S.mode === "manual") {
+    var v = currentVideo();
+    if (v) {
+      var a = document.createElement("a");
+      a.className = "subBtn";
+      a.href = "https://www.youtube.com/watch?v=" + v.videoId;
+      a.target = "_blank"; a.rel = "noopener";
+      a.textContent = "YouTubeで開く";
+      row.appendChild(a);
+    }
+    var sel = document.createElement("select");
+    sel.id = "countdownSel";
+    sel.innerHTML = '<option value="0">即スタート</option><option value="3" selected>3秒後</option><option value="5">5秒後</option>';
+    row.appendChild(sel);
+    btn("スタート", manualStart);
+    btn("-1秒", function () { manual.baseMs = Math.max(0, manualNow() - 1000); manual.stamp = performance.now(); });
+    btn("-0.1", function () { manual.baseMs = Math.max(0, manualNow() - 100); manual.stamp = performance.now(); });
+    btn("+0.1", function () { manual.baseMs = manualNow() + 100; manual.stamp = performance.now(); });
+    btn("+1秒", function () { manual.baseMs = manualNow() + 1000; manual.stamp = performance.now(); });
+  }
+  if (S.mode === "audio") {
+    btn(audioUrl ? "音源ファイルを変更" : "音源ファイルを選ぶ", function () { $("audioFile").click(); });
+  }
+  /* fine offset adjust, all modes */
+  btn("ずれ -0.1", function () { S.userAdjustMs -= 100; renderSubRow(); });
+  var lab = document.createElement("span");
+  lab.style.cssText = "font-size:12px;color:rgba(255,255,255,.8);min-width:52px;text-align:center";
+  lab.textContent = (S.userAdjustMs >= 0 ? "+" : "") + (S.userAdjustMs / 1000).toFixed(1) + "秒";
+  row.appendChild(lab);
+  btn("ずれ +0.1", function () { S.userAdjustMs += 100; renderSubRow(); });
+}
+$("audioFile").addEventListener("change", function () {
+  var f = $("audioFile").files[0];
+  if (!f) return;
+  if (audioUrl) URL.revokeObjectURL(audioUrl);
+  audioUrl = URL.createObjectURL(f);
+  audioEl.src = audioUrl;
+  renderSubRow();
+  toast("音源を読み込みました: " + f.name);
+});
+function selectVideo(i) {
+  S.videoIdx = i;
+  updateThumbAndBg();
+  renderSubRow();
+  if (yt.ready && yt.player) {
+    yt.cuedId = S.videos[i].videoId;
+    yt.player.cueVideoById(yt.cuedId);
+    yt.baseMs = 0; yt.durationMs = 0;
+  }
+}
+$("videoToggleBtn").addEventListener("click", function () {
+  S.videoShown = !S.videoShown;
+  updateVideoArea();
+  pokeChrome();
+});
+function updateVideoArea() {
+  var show = S.mode === "embed" && S.videoShown && S.videos.length > 0;
+  $("videoArea").classList.toggle("hidden", !show);
+  $("videoToggleBtn").textContent = S.videoShown ? "動画を隠す" : "動画16:9";
+  $("videoToggleBtn").classList.toggle("hidden", S.mode !== "embed");
+}
+
+/* ----- YouTube IFrame API ----- */
+function ensureYtPlayer() {
+  var v = currentVideo();
+  if (!v) return;
+  if (yt.player && yt.ready) {
+    if (yt.cuedId !== v.videoId) selectVideo(S.videoIdx);
+    return;
+  }
+  if (yt.loading) return;
+  yt.loading = true;
+  var create = function () {
+    yt.player = new YT.Player("ytPlayer", {
+      width: "100%", height: "100%",
+      videoId: v.videoId,
+      playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3 },
+      events: {
+        onReady: function () {
+          yt.ready = true;
+          yt.loading = false;
+          yt.cuedId = v.videoId;
+          clearTimeout(yt.readyTimer);
+          startYtPoll();
+          if (yt.pendingSeekMs !== null) { yt.player.seekTo(yt.pendingSeekMs / 1000, true); yt.pendingSeekMs = null; }
+          if (yt.pendingPlay) { yt.pendingPlay = false; yt.player.playVideo(); }
+        },
+        onStateChange: function (e) {
+          yt.state = e.data;
+          syncYtBase();
+          S.playing = e.data === 1;
+          updatePlayIcon();
+          pokeChrome();
+        },
+        onPlaybackRateChange: function () { syncYtBase(); },
+        onError: function (e) {
+          var msgs = {
+            2: "動画IDが正しくありません。",
+            5: "HTML5プレーヤーで再生できませんでした。",
+            100: "動画が見つかりません（削除・非公開）。",
+            101: "この動画は埋め込み再生が許可されていません。",
+            150: "この動画は埋め込み再生が許可されていません。",
+            153: "埋め込み再生がブロックされました（ボット確認の可能性）。"
+          };
+          toast((msgs[e.data] || "YouTube埋め込みでエラーが発生しました（" + e.data + "）。") +
+                " 手動同期か音源ファイルで再生できます。", 6000);
+          S.playing = false;
+          updatePlayIcon();
+        }
+      }
+    });
+    clearTimeout(yt.readyTimer);
+    yt.readyTimer = setTimeout(function () {
+      if (!yt.ready) {
+        toast("YouTubeプレーヤーの準備が完了しませんでした。通信環境を確認するか、手動同期・音源ファイルをお試しください。", 6000);
+        yt.loading = false;
+      }
+    }, 12000);
+  };
+  if (window.YT && window.YT.Player) { create(); return; }
+  var prev = window.onYouTubeIframeAPIReady;
+  window.onYouTubeIframeAPIReady = function () { if (prev) prev(); create(); };
+  if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+    var s = document.createElement("script");
+    s.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(s);
+  }
+}
+function syncYtBase() {
+  if (!yt.player || !yt.ready) return;
+  try {
+    yt.baseMs = yt.player.getCurrentTime() * 1000;
+    yt.rate = yt.player.getPlaybackRate() || 1;
+    var d = yt.player.getDuration();
+    if (d > 0) yt.durationMs = d * 1000;
+  } catch (e) { /* player not ready */ }
+  yt.baseStamp = performance.now();
+}
+function startYtPoll() {
+  clearInterval(yt.pollTimer);
+  yt.pollTimer = setInterval(syncYtBase, 100);
+}
+
+/* ----- unified transport ----- */
+function manualNow() {
+  return manual.playing ? manual.baseMs + (performance.now() - manual.stamp) : manual.baseMs;
+}
+function sourceNowMs() {
+  if (S.mode === "embed") {
+    if (!yt.ready) return yt.pendingSeekMs || 0;
+    return yt.state === 1 ? yt.baseMs + (performance.now() - yt.baseStamp) * yt.rate : yt.baseMs;
+  }
+  if (S.mode === "audio") return (audioEl.currentTime || 0) * 1000;
+  return manualNow();
+}
+function sourceDurationMs() {
+  if (S.mode === "embed") return yt.durationMs;
+  if (S.mode === "audio") return isFinite(audioEl.duration) ? audioEl.duration * 1000 : 0;
+  var last = S.lines[S.lines.length - 1];
+  return last ? last.endMs + 2000 : 0;
+}
+function play() {
+  if (S.mode === "embed") {
+    ensureYtPlayer();
+    if (yt.ready && yt.player) yt.player.playVideo();
+    else { yt.pendingPlay = true; toast("YouTubeプレーヤーを準備しています…"); }
+  } else if (S.mode === "audio") {
+    if (!audioUrl) { $("audioFile").click(); return; }
+    audioEl.play();
+  } else {
+    manual.baseMs = manualNow();
+    manual.stamp = performance.now();
+    manual.playing = true;
+    S.playing = true;
+    updatePlayIcon();
+  }
+  pokeChrome();
+}
+function pauseAll() {
+  if (yt.player && yt.ready) { try { yt.player.pauseVideo(); } catch (e) {} }
+  yt.pendingPlay = false;
+  if (!audioEl.paused) audioEl.pause();
+  manual.baseMs = manualNow();
+  manual.playing = false;
+  clearInterval(manual.countdownTimer);
+  $("countdown").classList.add("hidden");
+  S.playing = false;
+  updatePlayIcon();
+}
+function seekSourceMs(ms) {
+  ms = Math.max(0, ms);
+  if (S.mode === "embed") {
+    ensureYtPlayer();
+    if (yt.ready && yt.player) {
+      yt.player.seekTo(ms / 1000, true);
+      yt.baseMs = ms; yt.baseStamp = performance.now();
+    } else yt.pendingSeekMs = ms;
+  } else if (S.mode === "audio") {
+    if (audioUrl) audioEl.currentTime = ms / 1000;
+  } else {
+    manual.baseMs = ms;
+    manual.stamp = performance.now();
+  }
+}
+function seekLyric(ms) { seekSourceMs(lyricToSource(ms)); }
+$("playBtn").addEventListener("click", function () {
+  if (S.playing) pauseAll(); else play();
+  pokeChrome();
+});
+$("back10Btn").addEventListener("click", function () {
+  seekSourceMs(sourceNowMs() - 10000); pokeChrome();
+});
+$("fwd10Btn").addEventListener("click", function () {
+  seekSourceMs(sourceNowMs() + 10000); pokeChrome();
+});
+audioEl.addEventListener("play", function () { S.playing = true; updatePlayIcon(); pokeChrome(); });
+audioEl.addEventListener("pause", function () { S.playing = false; updatePlayIcon(); pokeChrome(); });
+audioEl.addEventListener("ended", function () { S.playing = false; updatePlayIcon(); });
+function updatePlayIcon() {
+  $("playIcon").classList.toggle("hidden", S.playing);
+  $("pauseIcon").classList.toggle("hidden", !S.playing);
+}
+function manualStart() {
+  var sel = $("countdownSel");
+  var sec = sel ? Number(sel.value) : 0;
+  pauseAll();
+  manual.baseMs = 0;
+  var cd = $("countdown");
+  if (sec <= 0) {
+    manual.stamp = performance.now();
+    manual.playing = true;
+    S.playing = true;
+    updatePlayIcon();
+    return;
+  }
+  var remain = sec;
+  cd.textContent = remain;
+  cd.classList.remove("hidden");
+  clearInterval(manual.countdownTimer);
+  manual.countdownTimer = setInterval(function () {
+    remain--;
+    if (remain <= 0) {
+      clearInterval(manual.countdownTimer);
+      cd.classList.add("hidden");
+      manual.baseMs = 0;
+      manual.stamp = performance.now();
+      manual.playing = true;
+      S.playing = true;
+      updatePlayIcon();
+    } else {
+      cd.textContent = remain;
+    }
+  }, 1000);
+  toast("YouTube側で再生を始めて、カウント0で曲が始まるよう合わせてください。", 3500);
+}
+
+/* ----- seek bar ----- */
+var seeking = false, seekTargetLyricMs = 0;
+function seekRatioFromEvent(e) {
+  var track = $("seekTrack").getBoundingClientRect();
+  return clamp((e.clientX - track.left) / track.width, 0, 1);
+}
+function lyricDurationMs() {
+  var src = sourceDurationMs();
+  var last = S.lines[S.lines.length - 1];
+  var lyricFromSrc = src > 0 ? sourceToLyric(src) : 0;
+  return Math.max(lyricFromSrc, last ? last.endMs : 0, 1000);
+}
+$("seekWrap").addEventListener("pointerdown", function (e) {
+  seeking = true;
+  $("seekWrap").setPointerCapture(e.pointerId);
+  seekTargetLyricMs = seekRatioFromEvent(e) * lyricDurationMs();
+  drawSeek(seekTargetLyricMs);
+  pokeChrome();
+});
+$("seekWrap").addEventListener("pointermove", function (e) {
+  if (!seeking) return;
+  seekTargetLyricMs = seekRatioFromEvent(e) * lyricDurationMs();
+  drawSeek(seekTargetLyricMs);
+});
+$("seekWrap").addEventListener("pointerup", function () {
+  if (!seeking) return;
+  seeking = false;
+  seekLyric(seekTargetLyricMs);
+  pokeChrome();
+});
+function drawSeek(lyricMs) {
+  var total = lyricDurationMs();
+  var ratio = clamp(lyricMs / total, 0, 1);
+  $("seekFill").style.width = (ratio * 100) + "%";
+  $("seekKnob").style.left = (ratio * 100) + "%";
+  $("timeCur").textContent = fmtTime(Math.max(0, lyricMs));
+  $("timeTotal").textContent = fmtTime(total);
+}
+
+/* ----- chrome auto-hide ----- */
+function pokeChrome() {
+  $("playerView").classList.remove("idle");
+  clearTimeout(S.idleTimer);
+  S.idleTimer = setTimeout(function () {
+    if (S.playing && S.open) $("playerView").classList.add("idle");
+  }, 3000);
+}
+$("playerView").addEventListener("pointerdown", pokeChrome);
+var toastTimer = 0;
+function toast(msg, ms) {
+  var t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove("show"); }, ms || 4000);
+}
+
+/* ----- render loop: 100ms YT poll + rAF interpolation ----- */
+function startLoop() {
+  cancelAnimationFrame(S.raf);
+  var tick = function () {
+    if (!S.open) return;
+    var lyricMs = sourceToLyric(sourceNowMs());
+    if (!seeking) drawSeek(lyricMs);
+    if (!S.plainMode) updateLyrics(lyricMs);
+    S.raf = requestAnimationFrame(tick);
+  };
+  S.raf = requestAnimationFrame(tick);
+}
+function updateLyrics(lyricMs) {
+  var lines = S.lines;
+  var idx = -1;
+  var lo = 0, hi = lines.length - 1;
+  while (lo <= hi) {
+    var mid = (lo + hi) >> 1;
+    if (lines[mid].startMs <= lyricMs) { idx = mid; lo = mid + 1; }
+    else hi = mid - 1;
+  }
+  if (idx !== S.currentLine) {
+    var prev = S.currentLine;
+    S.currentLine = idx;
+    S.lineEls.forEach(function (el, i) {
+      el.classList.toggle("current", i === idx);
+      el.classList.toggle("past", i < idx);
+    });
+    if (prev >= 0 && S.wordEls[prev]) {
+      S.wordEls[prev].forEach(function (we) { we.el.style.setProperty("--p", "0%"); we.lastP = -1; });
+    }
+    if (idx >= 0 && S.follow) scrollToLine(idx, true);
+  }
+  if (idx >= 0 && S.wordEls[idx]) {
+    S.wordEls[idx].forEach(function (we) {
+      var w = we.word;
+      var p;
+      if (lyricMs >= w.endMs) p = 100;
+      else if (lyricMs <= w.startMs) p = 0;
+      else p = (lyricMs - w.startMs) / Math.max(1, w.endMs - w.startMs) * 100;
+      if (Math.abs(p - we.lastP) > 0.4) {
+        we.el.style.setProperty("--p", p.toFixed(1) + "%");
+        we.lastP = p;
+      }
+    });
+  }
+}
+</script>
+</body>
+</html>
