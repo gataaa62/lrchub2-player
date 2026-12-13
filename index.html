@@ -1111,7 +1111,7 @@ function ensureYtPlayer() {
     yt.player = new YT.Player("ytPlayer", {
       width: "100%", height: "100%",
       videoId: v.videoId,
-      playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3 },
+      playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, disablekb: 1, fs: 0, iv_load_policy: 3 },
       events: {
         onReady: function () {
           yt.ready = true;
@@ -1230,14 +1230,22 @@ function seekSourceMs(ms) {
     ensureYtPlayer();
     if (yt.ready && yt.player) {
       var v = currentVideo();
-      /* seekTo alone can restart from 0 on mobile when cued/paused;
-         load/cue with startSeconds is reliable. */
-      if (S.playing || yt.pendingPlay) {
-        yt.player.loadVideoById({ videoId: v.videoId, startSeconds: ms / 1000 });
-      } else if (yt.state === 1 || yt.state === 3) {
-        yt.player.seekTo(ms / 1000, true);
-      } else {
-        yt.player.cueVideoById({ videoId: v.videoId, startSeconds: ms / 1000 });
+      yt.player.seekTo(ms / 1000, true);
+      if (S.playing || yt.pendingPlay) yt.player.playVideo();
+      /* Some mobile players ignore the first seek and restart from 0;
+         verify shortly after and seek again once if needed. */
+      clearTimeout(yt.seekRetryTimer);
+      if (ms > 5000) {
+        yt.seekRetryTimer = setTimeout(function () {
+          try {
+            var now = yt.player.getCurrentTime() * 1000;
+            if (Math.abs(now - ms) > 4000 && now < ms - 4000) {
+              yt.player.seekTo(ms / 1000, true);
+              if (S.playing || yt.pendingPlay) yt.player.playVideo();
+              yt.baseMs = ms; yt.baseStamp = performance.now();
+            }
+          } catch (e) {}
+        }, 900);
       }
       yt.cuedId = v.videoId;
       yt.baseMs = ms; yt.baseStamp = performance.now();
