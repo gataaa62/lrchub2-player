@@ -143,10 +143,27 @@
     -webkit-background-clip: text; background-clip: text; color: transparent;
     text-shadow: none;
   }
+  /* muse:gradient angle 0: top half color1, bottom half color2 */
+  .line .w.vgrad {
+    background-image: linear-gradient(180deg, rgba(0,0,0,.48), rgba(0,0,0,.48)),
+      linear-gradient(180deg, var(--c1) 50%, var(--c2) 50%);
+    -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
+  }
+  .line.current .w.vgrad {
+    background-image: linear-gradient(90deg, transparent var(--p), rgba(0,0,0,.6) var(--p)),
+      linear-gradient(180deg, var(--c1) 50%, var(--c2) 50%);
+  }
+  .line.past .w.vgrad {
+    background-image: linear-gradient(180deg, var(--c1) 50%, var(--c2) 50%);
+  }
   .line .bgLine { display: block; font-size: .56em; font-weight: 600; color: rgba(205,208,230,.55); margin-top: 3px; }
   .line .bgLine .w {
     background-image: linear-gradient(90deg, var(--c, #ffffff) var(--p), color-mix(in srgb, var(--c, #ffffff) 40%, black) var(--p));
     -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .line .bgLine .w.vgrad {
+    background-image: linear-gradient(90deg, transparent var(--p), rgba(0,0,0,.6) var(--p)),
+      linear-gradient(180deg, var(--c1) 50%, var(--c2) 50%);
   }
 
   #playerView.bgVideo #lyrics {
@@ -576,7 +593,7 @@ function markBg(words) {
     if (w.text.indexOf("(") >= 0 || w.text.indexOf("（") >= 0) inBg = true;
     var bg = inBg;
     if (w.text.indexOf(")") >= 0 || w.text.indexOf("）") >= 0) inBg = false;
-    return { startMs: w.startMs, endMs: w.endMs, text: w.text, bg: bg, color: w.color, grad: w.grad };
+    return { startMs: w.startMs, endMs: w.endMs, text: w.text, bg: bg, color: w.color, grad: w.grad, vgrad: w.vgrad };
   });
 }
 function dynamicToKaraoke(entries) {
@@ -776,6 +793,15 @@ function parseTtml(xml) {
       };
       var pRole = p.getAttribute("ttm:role") || "";
       walk(p, pRole === "x-bg", p.getAttribute("tts:color") || p.getAttribute("color") || null, p.getAttribute("muse:gradient") || null, false);
+      /* angle 0 gradient: vertical split, top half first color, bottom half second */
+      words.forEach(function (w) {
+        if (!w.grad) return;
+        var parts = String(w.grad).split(",");
+        if (parts.length >= 3 && Number(parts[2]) === 0) {
+          w.vgrad = [parts[0].trim(), parts[1].trim()];
+          w.grad = null;
+        }
+      });
       /* assign interpolated colors to gradient words, by position within their group */
       [false, true].forEach(function (bgFlag) {
         var gw = words.filter(function (w) { return w.grad && w.bg === bgFlag; });
@@ -1156,7 +1182,8 @@ function renderLyrics() {
         var sp = document.createElement("span");
         sp.className = "w";
         sp.textContent = w.text;
-        if (w.color) { sp.style.setProperty("--c", w.color); sp.classList.add("colored"); }
+        if (w.vgrad) { sp.style.setProperty("--c1", w.vgrad[0]); sp.style.setProperty("--c2", w.vgrad[1]); sp.classList.add("vgrad"); }
+        else if (w.color) { sp.style.setProperty("--c", w.color); sp.classList.add("colored"); }
         el.appendChild(sp);
         els.push({ el: sp, word: w, lastP: -1 });
       });
@@ -1175,7 +1202,8 @@ function renderLyrics() {
           var sp = document.createElement("span");
           sp.className = "w";
           sp.textContent = w.text;
-          if (w.color) { sp.style.setProperty("--c", w.color); sp.classList.add("colored"); }
+          if (w.vgrad) { sp.style.setProperty("--c1", w.vgrad[0]); sp.style.setProperty("--c2", w.vgrad[1]); sp.classList.add("vgrad"); }
+        else if (w.color) { sp.style.setProperty("--c", w.color); sp.classList.add("colored"); }
           bgEl.appendChild(sp);
           els.push({ el: sp, word: w, lastP: -1 });
         });
