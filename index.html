@@ -631,7 +631,23 @@ function buildLines(dynamicRaw, syncedRaw, plainRaw, harmonyRaw) {
       harmonyWords(ref.text, line.startMs, line.endMs).forEach(function (w) { line.words.push(w); });
     });
   }
-  var lines = Array.from(lineByEntry.values()).sort(function (a, b) { return a.startMs - b.startMs; });
+  var sorted = Array.from(lineByEntry.values()).sort(function (a, b) { return a.startMs - b.startMs; });
+  /* Merge a bg-only line (合いの手) into the previous main line so it
+     shows as a small sub-line under it, like the app. */
+  var lines = [];
+  sorted.forEach(function (line) {
+    var allBg = line.words.length > 0 && line.words.every(function (w) { return w.bg; });
+    var prev = lines[lines.length - 1];
+    if (allBg && prev && line.startMs - prev.startMs < 15000) {
+      if (prev.words.some(function (w) { return w.bg; })) {
+        prev.words.push({ startMs: line.startMs, endMs: line.startMs, text: "\n", bg: true });
+      }
+      line.words.forEach(function (w) { prev.words.push(w); });
+      prev.endMs = Math.max(prev.endMs, line.endMs);
+    } else {
+      lines.push(line);
+    }
+  });
   return { lines: lines, plain: lines.length === 0 ? plainText.trim() : "", estimated: !hasDynamic && hasSynced };
 }
 var VIDEO_ID_RE = /^[A-Za-z0-9_-]{6,20}$/;
