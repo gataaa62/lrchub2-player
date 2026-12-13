@@ -129,12 +129,6 @@
   }
   .line.past { color: rgba(255,255,255,.52); }
   .line.current { transform: scale(1.13); color: rgba(255,255,255,.35); }
-  @media (max-width: 559px) {
-    .modeBtn { min-height: 32px; padding: 4px 10px; font-size: 12px; }
-    .subBtn { min-height: 30px; padding: 4px 10px; font-size: 12px; }
-    .tBtn { width: 52px; height: 52px; }
-    .tBtn.main { width: 64px; height: 64px; }
-  }
   @media (min-width: 560px) {
     .line { font-size: 34px; }
   }
@@ -189,6 +183,12 @@
   .tBtn.main svg { width: 54px; height: 54px; }
   .tBtn .ten { font-size: 11px; font-weight: 700; margin-top: -4px; }
   .tBtn:active { opacity: .6; }
+  @media (max-width: 559px) {
+    .modeBtn { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+    .subBtn { min-height: 30px; padding: 4px 10px; font-size: 12px; }
+    .tBtn { width: 52px; height: 52px; }
+    .tBtn.main { width: 64px; height: 64px; }
+  }
   #toast {
     position: absolute; z-index: 5; left: 50%; bottom: 190px; transform: translateX(-50%);
     max-width: min(92vw, 520px); background: rgba(20,20,28,.92); border: 1px solid rgba(255,255,255,.2);
