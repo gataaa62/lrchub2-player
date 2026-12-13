@@ -974,8 +974,11 @@ $("lyrics").addEventListener("pointermove", function (e) {
 });
 $("lyrics").addEventListener("wheel", pauseFollow, { passive: true });
 var programmaticScrollUntil = 0;
+var lastUserScrollGesture = 0;
+$("lyrics").addEventListener("touchmove", function () { lastUserScrollGesture = performance.now(); }, { passive: true });
 $("lyrics").addEventListener("scroll", function () {
-  if (performance.now() > programmaticScrollUntil) pauseFollow();
+  if (performance.now() > programmaticScrollUntil &&
+      performance.now() - lastUserScrollGesture < 1200) pauseFollow();
 }, { passive: true });
 function pauseFollow() {
   S.follow = false;
@@ -989,8 +992,9 @@ function scrollToLine(li, smooth) {
   var el = S.lineEls[li];
   if (!el) return;
   var wrap = $("lyrics");
-  var target = el.offsetTop - wrap.clientHeight * 0.38 + el.offsetHeight / 2;
-  programmaticScrollUntil = performance.now() + 700;
+  var target = wrap.scrollTop + (el.getBoundingClientRect().top - wrap.getBoundingClientRect().top)
+    - wrap.clientHeight * 0.38 + el.offsetHeight / 2;
+  programmaticScrollUntil = performance.now() + 1500;
   wrap.scrollTo({ top: Math.max(0, target), behavior: smooth ? "smooth" : "auto" });
 }
 
