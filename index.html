@@ -293,6 +293,10 @@
       <input id="manualOffset" type="text" inputmode="text" pattern="-?[0-9]*\.?[0-9]*" value="0" />
     </div>
     <div class="field">
+      <label for="manualFile">TTML / LRCファイルを選ぶ</label>
+      <input id="manualFile" type="file" accept=".ttml,.lrc,.txt,.xml,text/plain,application/xml" />
+    </div>
+    <div class="field">
       <label for="manualLrc">LRC / TTML歌詞</label>
       <textarea id="manualLrc" placeholder="[00:00.00]&lt;00:00.00&gt;歌&lt;00:00.50&gt;詞... または &lt;tt ...&gt;...&lt;/tt&gt;"></textarea>
     </div>
@@ -1000,6 +1004,20 @@ async function loadSong(title, artist) {
 }
 
 /* manual entry */
+$("manualFile").addEventListener("change", function () {
+  var f = this.files && this.files[0];
+  if (!f) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    $("manualLrc").value = String(reader.result || "");
+    if (!$("manualTitle").value.trim()) {
+      $("manualTitle").value = f.name.replace(/\.[^.]+$/, "");
+    }
+    setStatus("「" + f.name + "」を読み込みました。");
+  };
+  reader.onerror = function () { setStatus("ファイルを読み込めませんでした。", true); };
+  reader.readAsText(f);
+});
 $("manualPlayBtn").addEventListener("click", function () {
   var lrc = $("manualLrc").value;
   var looksTtml = /<\s*(\?xml|tt[\s>]|p\s[^>]*begin\s*=)/.test(lrc);
