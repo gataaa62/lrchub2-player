@@ -282,17 +282,34 @@
     </div>
     <p>注意: LRCHub2のAPIは他ドメインからのブラウザfetchを許可するヘッダー（CORS）を返さないため、外部ドメインでは検索・歌詞取得がそのままでは通りません。そのため外部ドメインで検索・取得を使うには、下のコードをCloudflare Workers（無料）に置いて、そのURLをプロキシとして設定してください。</p>
     <pre id="workerCode">export default {
-  async fetch(req) {
-    const url = new URL(req.url);
+  async fetch(request) {
+    const url = new URL(request.url);
     const target = url.searchParams.get("url");
-    if (!target || !target.startsWith("https://lrchub.coreone.work/")) {
-      return new Response("bad request", { status: 400 });
+    if (!target) return new Response("missing url", { status: 400 });
+
+    const allowed = [
+      "lrchub.coreone.work",
+      "music.163.com",
+      "mobilecdn.kugou.com",
+      "krcs.kugou.com",
+      "lyrics.kugou.com",
+    ];
+    if (!allowed.includes(new URL(target).hostname)) {
+      return new Response("forbidden", { status: 403 });
     }
-    const res = await fetch(target, { headers: { Accept: "application/json" } });
+
+    const res = await fetch(target, {
+      headers: {
+        "User-Agent": "Mozilla/5.0",
+        "Referer": "https://music.163.com/",
+        "X-Real-IP": "116.25.146.177",
+        "X-Forwarded-For": "116.25.146.177",
+      },
+    });
     const headers = new Headers(res.headers);
     headers.set("Access-Control-Allow-Origin", "*");
     return new Response(res.body, { status: res.status, headers });
-  }
+  },
 };</pre>
     <div class="rowBtns">
       <button class="ghostBtn" id="copyWorkerBtn" type="button">Workerコードをコピー</button>
@@ -1162,7 +1179,7 @@ function applyLines(lines, src) {
   $("lyrics").scrollTop = 0;
   toast(src + "の歌詞に切り替えました");
 }
-async function fetchJson(url) {
+async function fetchJsonUrl(url) {
   var r = await fetch(url);
   if (!r.ok) throw new Error(r.status);
   return r.json();
@@ -1173,7 +1190,7 @@ function proxyUrl(u) {
 async function loadLyricsPlus() {
   try {
     toast("LyricsPlusから取得中…");
-    var d = await fetchJson("https://lyricsplus.binimum.org/v2/lyrics/get?title=" +
+    var d = await fetchJsonUrl("https://lyricsplus.binimum.org/v2/lyrics/get?title=" +
       encodeURIComponent(S.title) + "&artist=" + encodeURIComponent(S.artist));
     var lines = (d.lyrics || []).map(function (l) {
       return { startMs: l.time, endMs: l.time + (l.duration || 0),
@@ -1187,11 +1204,11 @@ async function loadLyricsPlus() {
 async function loadNetEase() {
   try {
     toast("NetEaseから取得中…");
-    var d = await fetchJson(proxyUrl("https://music.163.com/api/cloudsearch/pc?s=" +
+    var d = await fetchJsonUrl(proxyUrl("https://music.163.com/api/cloudsearch/pc?s=" +
       encodeURIComponent(S.title + " " + S.artist) + "&type=1&limit=5"));
     var songs = (d.result && d.result.songs) || [];
     for (var i = 0; i < songs.length; i++) {
-      var l = await fetchJson(proxyUrl("https://music.163.com/api/song/lyric/v1?id=" + songs[i].id +
+      var l = await fetchJsonUrl(proxyUrl("https://music.163.com/api/song/lyric/v1?id=" + songs[i].id +
         "&lv=-1&kv=-1&tv=-1&yv=-1&ytv=-1&yrv=-1"));
       if (l.yrc && l.yrc.lyric) {
         var lines = [];
@@ -1212,14 +1229,14 @@ async function loadNetEase() {
 async function loadKugou() {
   try {
     toast("Kugouから取得中…");
-    var d = await fetchJson(proxyUrl("http://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword=" +
+    var d = await fetchJsonUrl(proxyUrl("http://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword=" +
       encodeURIComponent(S.title + " " + S.artist) + "&page=1&pagesize=5"));
     var songs = (d.data && d.data.info) || [];
     if (!songs.length) { toast("Kugouに曲がありませんでした"); return; }
-    var c = await fetchJson(proxyUrl("http://krcs.kugou.com/search?ver=1&man=yes&client=mobi&hash=" + songs[0].hash));
+    var c = await fetchJsonUrl(proxyUrl("http://krcs.kugou.com/search?ver=1&man=yes&client=mobi&hash=" + songs[0].hash));
     var cand = (c.candidates || [])[0];
     if (!cand) { toast("Kugouに歌詞がありませんでした"); return; }
-    var l = await fetchJson(proxyUrl("http://lyrics.kugou.com/download?ver=1&client=pc&id=" + cand.id +
+    var l = await fetchJsonUrl(proxyUrl("http://lyrics.kugou.com/download?ver=1&client=pc&id=" + cand.id +
       "&accesskey=" + cand.accesskey + "&fmt=krc&charset=utf8"));
     var bin = atob(l.content), bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
