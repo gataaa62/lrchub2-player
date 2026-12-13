@@ -1136,7 +1136,10 @@ function ensureYtPlayer() {
         onStateChange: function (e) {
           yt.state = e.data;
           syncYtBase();
-          S.playing = e.data === 1;
+          if (e.data === 2 && yt.wantPlaying && performance.now() - (yt.lastSeekAt || 0) < 4000) {
+            try { yt.player.playVideo(); } catch (err) {}
+          }
+          S.playing = e.data === 1 || (e.data === 2 && yt.wantPlaying);
           updatePlayIcon();
           pokeChrome();
         },
@@ -1209,6 +1212,7 @@ function sourceDurationMs() {
 }
 function play() {
   if (S.mode === "embed") {
+    yt.wantPlaying = true;
     ensureYtPlayer();
     if (yt.ready && yt.player) yt.player.playVideo();
     else { yt.pendingPlay = true; toast("YouTubeプレーヤーを準備しています…"); }
@@ -1225,6 +1229,7 @@ function play() {
   pokeChrome();
 }
 function pauseAll() {
+  yt.wantPlaying = false;
   if (yt.player && yt.ready) { try { yt.player.pauseVideo(); } catch (e) {} }
   yt.pendingPlay = false;
   if (!audioEl.paused) audioEl.pause();
@@ -1241,6 +1246,8 @@ function seekSourceMs(ms) {
     ensureYtPlayer();
     if (yt.ready && yt.player) {
       var v = currentVideo();
+      yt.lastSeekAt = performance.now();
+      if (S.playing) yt.wantPlaying = true;
       yt.player.seekTo(ms / 1000, false);
       if (!S.playing && yt.pendingPlay) {
         setTimeout(function () { try { yt.player.playVideo(); } catch (e) {} }, 600);
