@@ -819,20 +819,24 @@ function retryNote(action) {
   };
 }
 var searching = false;
+var searchSeq = 0;
 $("searchForm").addEventListener("submit", async function (ev) {
   ev.preventDefault();
   if (searching) return;
   var title = $("inTitle").value.trim();
   var artist = $("inArtist").value.trim();
   if (!title && !artist) { setStatus("曲名かアーティスト名を入力してください。", true); return; }
+  var seq = ++searchSeq;
   searching = true;
   $("searchBtn").disabled = true;
   $("candidates").innerHTML = "";
   setStatus("LRCHub2を検索しています…");
+  var cands = [], baseFailed = false, route = "";
   try {
     var r = await fetchJson("/api/search", { track: title, artist: artist, limit: "30" }, retryNote("検索中"));
+    route = routeLabel(r.route);
     var raw = Array.isArray(r.data.candidates) ? r.data.candidates : [];
-    var seen = {}, cands = [];
+    var seen = {};
     raw.forEach(function (c) {
       if (!c || typeof c !== "object") return;
       var t = c.track || c.title || "";
@@ -848,15 +852,18 @@ $("searchForm").addEventListener("submit", async function (ev) {
         videoCount: typeof c.video_count === "number" ? c.video_count : 0
       });
     });
-    setStatus(cands.length + "件見つかりました。他のサイトも検索しています…（" + routeLabel(r.route) + "）");
-    renderCandidates(cands);
-    searchExtraCandidates(title, artist, cands);
   } catch (err) {
-    setStatus("LRCHub2に接続できませんでした。外部ドメインではCORSで直接接続が遮断されるため、下の「接続設定」で自前のプロキシを設定するか、歌詞と動画を直接指定してください。", true);
+    baseFailed = true;
   } finally {
     searching = false;
     $("searchBtn").disabled = false;
   }
+  if (seq !== searchSeq) return;
+  renderCandidates(cands);
+  setStatus(baseFailed
+    ? "LRCHub2に接続できませんでした。他のサイトを検索しています…"
+    : cands.length + "件見つかりました。他のサイトも検索しています…（" + route + "）");
+  searchExtraCandidates(title, artist, cands, seq, baseFailed);
 });
 function renderCandidates(cands) {
   var wrap = $("candidates");
@@ -1241,40 +1248,61 @@ async function linesUnisonById(id) {
   }
   return [];
 }
-async function searchExtraCandidates(title, artist, base) {
-  var extras = [];
+async function searchExtraCandidates(title, artist, base, seq, baseFailed) {
   var q = (title + " " + artist).trim();
-  try {
-    var d = await fetchJsonUrl(proxyUrl("https://music.163.com/api/cloudsearch/pc?s=" +
-      encodeURIComponent(q) + "&type=1&limit=5"));
-    ((d.result && d.result.songs) || []).forEach(function (song) {
-      var a = (song.ar || []).map(function (x) { return x.name; }).join(", ");
-      extras.push({ title: song.name, artist: a, source: "NetEase", hasDynamic: true,
-        onClick: function () { openExtra(song.name, a, function () { return linesNetEaseById(song.id); }, "NetEase"); } });
-    });
-  } catch (e) {}
-  try {
-    var d2 = await fetchJsonUrl(proxyUrl("http://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword=" +
-      encodeURIComponent(q) + "&page=1&pagesize=5"));
-    ((d2.data && d2.data.info) || []).forEach(function (song) {
-      extras.push({ title: song.songname, artist: song.singername || "", source: "Kugou", hasDynamic: true,
-        onClick: function () { openExtra(song.songname, song.singername || "", function () { return linesKugouByHash(song.hash); }, "Kugou"); } });
-    });
-  } catch (e) {}
-  try {
-    var d3 = await fetchJsonUrl("https://unison.betterlyrics.org/lyrics/search?q=" + encodeURIComponent(q));
-    (d3.data || []).filter(function (x) { return x.syncType === "richsync"; }).slice(0, 5).forEach(function (song) {
-      extras.push({ title: song.song, artist: song.artist || "", source: "Unison", hasDynamic: true,
-        onClick: function () { openExtra(song.song, song.artist || "", function () { return linesUnisonById(song.id); }, "Unison"); } });
-    });
-  } catch (e) {}
+  async function fromNetEase() {
+    var out = [];
+    try {
+      var d = await fetchJsonUrl(proxyUrl("https://music.163.com/api/cloudsearch/pc?s=" +
+        encodeURIComponent(q) + "&type=1&limit=5"));
+      ((d.result && d.result.songs) || []).forEach(function (song) {
+        var a = (song.ar || []).map(function (x) { return x.name; }).join(", ");
+        out.push({ title: song.name, artist: a, source: "NetEase", hasDynamic: true,
+          onClick: function () { openExtra(song.name, a, function () { return linesNetEaseById(song.id); }, "NetEase"); } });
+      });
+    } catch (e) {}
+    return out;
+  }
+  async function fromKugou() {
+    var out = [];
+    try {
+      var d2 = await fetchJsonUrl(proxyUrl("http://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword=" +
+        encodeURIComponent(q) + "&page=1&pagesize=5"));
+      ((d2.data && d2.data.info) || []).forEach(function (song) {
+        out.push({ title: song.songname, artist: song.singername || "", source: "Kugou", hasDynamic: true,
+          onClick: function () { openExtra(song.songname, song.singername || "", function () { return linesKugouByHash(song.hash); }, "Kugou"); } });
+      });
+    } catch (e) {}
+    return out;
+  }
+  async function fromUnison() {
+    var out = [];
+    try {
+      var d3 = await fetchJsonUrl("https://unison.betterlyrics.org/lyrics/search?q=" + encodeURIComponent(q));
+      (d3.data || []).filter(function (x) { return x.syncType === "richsync"; }).slice(0, 5).forEach(function (song) {
+        out.push({ title: song.song, artist: song.artist || "", source: "Unison", hasDynamic: true,
+          onClick: function () { openExtra(song.song, song.artist || "", function () { return linesUnisonById(song.id); }, "Unison"); } });
+      });
+    } catch (e) {}
+    return out;
+  }
+  var parts = await Promise.all([fromNetEase(), fromKugou(), fromUnison()]);
+  if (seq !== searchSeq) return;
+  var extras = parts[0].concat(parts[1], parts[2]);
   if (title && artist) {
     extras.push({ title: title, artist: artist, source: "LyricsPlus", hasDynamic: true,
       onClick: function () { openExtra(title, artist, linesLyricsPlus, "LyricsPlus"); } });
   }
   var all = base.concat(extras);
   renderCandidates(all);
-  setStatus(all.length + "件見つかりました。曲を選んでください。");
+  if (all.length === 0) {
+    setStatus(baseFailed
+      ? "LRCHub2にも他のサイトにも接続できませんでした。時間をおいて再度お試しください。"
+      : "候補が見つかりませんでした。", true);
+  } else {
+    setStatus(all.length + "件見つかりました。曲を選んでください。" +
+      (baseFailed ? "（LRCHub2には接続できませんでした）" : ""));
+  }
 }
 
 function applyLines(lines, src) {
@@ -1285,9 +1313,15 @@ function applyLines(lines, src) {
   toast(src + "の歌詞に切り替えました");
 }
 async function fetchJsonUrl(url) {
-  var r = await fetch(url);
-  if (!r.ok) throw new Error(r.status);
-  return r.json();
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+  try {
+    var r = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 function proxyUrl(u) {
   return "https://fragrant-art-ddac.painapoi147.workers.dev/?url=" + encodeURIComponent(u);
