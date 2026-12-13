@@ -1112,7 +1112,7 @@ function scrollToLine(li, smooth) {
   if (!el) return;
   var wrap = $("lyrics");
   var target = wrap.scrollTop + (el.getBoundingClientRect().top - wrap.getBoundingClientRect().top)
-    - wrap.clientHeight * 0.10 + el.offsetHeight / 2;
+    - 8;
   programmaticScrollUntil = performance.now() + 1500;
   target = Math.max(0, target);
   if (!smooth) { wrap.scrollTop = target; return; }
