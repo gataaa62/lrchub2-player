@@ -1131,7 +1131,7 @@ function setMode(mode, silent) {
   var wasPlaying = S.playing;
   pauseAll();
   S.mode = mode;
-  document.querySelectorAll(".modeBtn").forEach(function (b) {
+  document.querySelectorAll(".modeBtn[data-mode]").forEach(function (b) {
     b.classList.toggle("on", b.getAttribute("data-mode") === mode);
   });
   renderSubRow();
@@ -1140,7 +1140,7 @@ function setMode(mode, silent) {
   updatePlayIcon();
   pokeChrome();
 }
-document.querySelectorAll(".modeBtn").forEach(function (b) {
+document.querySelectorAll(".modeBtn[data-mode]").forEach(function (b) {
   b.addEventListener("click", function () { setMode(b.getAttribute("data-mode")); });
 });
 function renderSubRow() {
