@@ -938,7 +938,7 @@ async function loadSong(title, artist) {
 /* manual entry */
 $("manualPlayBtn").addEventListener("click", function () {
   var lrc = $("manualLrc").value;
-  var built = buildLines(lrc, lrc, "", "");
+  var built = (lrc.indexOf("<tt") >= 0 && parseTtml(lrc)) || buildLines(lrc, lrc, "", "");
   var plain = built.lines.length === 0 ? lrc.trim() : "";
   if (built.lines.length === 0 && !plain) { setStatus("LRC歌詞を入力してください。", true); return; }
   var vidRaw = $("manualVideo").value.trim();
