@@ -1153,6 +1153,93 @@ function scrollToLine(li, smooth) {
   S.scrollAnim = requestAnimationFrame(step);
 }
 
+
+/* ----- extra lyric sources ----- */
+function applyLines(lines, src) {
+  if (!lines.length) { toast(src + "に単語同期歌詞がありませんでした"); return; }
+  S.lines = lines; S.plainMode = false; S.currentLine = -1;
+  renderLyrics();
+  $("lyrics").scrollTop = 0;
+  toast(src + "の歌詞に切り替えました");
+}
+async function fetchJson(url) {
+  var r = await fetch(url);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+function proxyUrl(u) {
+  return "https://fragrant-art-ddac.painapoi147.workers.dev/?url=" + encodeURIComponent(u);
+}
+async function loadLyricsPlus() {
+  try {
+    toast("LyricsPlusから取得中…");
+    var d = await fetchJson("https://lyricsplus.binimum.org/v2/lyrics/get?title=" +
+      encodeURIComponent(S.title) + "&artist=" + encodeURIComponent(S.artist));
+    var lines = (d.lyrics || []).map(function (l) {
+      return { startMs: l.time, endMs: l.time + (l.duration || 0),
+        words: (l.syllabus || []).map(function (w) {
+          return { startMs: w.time, endMs: w.time + (w.duration || 0), text: w.text };
+        }) };
+    }).filter(function (l) { return l.words.length; });
+    applyLines(lines, "LyricsPlus");
+  } catch (e) { toast("LyricsPlusから取得できませんでした"); }
+}
+async function loadNetEase() {
+  try {
+    toast("NetEaseから取得中…");
+    var d = await fetchJson(proxyUrl("https://music.163.com/api/cloudsearch/pc?s=" +
+      encodeURIComponent(S.title + " " + S.artist) + "&type=1&limit=5"));
+    var songs = (d.result && d.result.songs) || [];
+    for (var i = 0; i < songs.length; i++) {
+      var l = await fetchJson(proxyUrl("https://music.163.com/api/song/lyric/v1?id=" + songs[i].id +
+        "&lv=-1&kv=-1&tv=-1&yv=-1&ytv=-1&yrv=-1"));
+      if (l.yrc && l.yrc.lyric) {
+        var lines = [];
+        l.yrc.lyric.split(/\n/).forEach(function (line) {
+          var m = /^\[(\d+),(\d+)\](.*)$/.exec(line.trim()); if (!m) return;
+          var words = [], re = /\((\d+),(\d+),0\)([^(]*)/g, w;
+          while ((w = re.exec(m[3])) !== null) {
+            if (w[3]) words.push({ startMs: +w[1], endMs: +w[1] + +w[2], text: w[3] });
+          }
+          if (words.length) lines.push({ startMs: +m[1], endMs: +m[1] + +m[2], words: words });
+        });
+        applyLines(lines, "NetEase"); return;
+      }
+    }
+    toast("NetEaseに単語同期歌詞がありませんでした");
+  } catch (e) { toast("NetEaseから取得できませんでした（プロキシ設定が必要な場合があります）"); }
+}
+async function loadKugou() {
+  try {
+    toast("Kugouから取得中…");
+    var d = await fetchJson(proxyUrl("http://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword=" +
+      encodeURIComponent(S.title + " " + S.artist) + "&page=1&pagesize=5"));
+    var songs = (d.data && d.data.info) || [];
+    if (!songs.length) { toast("Kugouに曲がありませんでした"); return; }
+    var c = await fetchJson(proxyUrl("http://krcs.kugou.com/search?ver=1&man=yes&client=mobi&hash=" + songs[0].hash));
+    var cand = (c.candidates || [])[0];
+    if (!cand) { toast("Kugouに歌詞がありませんでした"); return; }
+    var l = await fetchJson(proxyUrl("http://lyrics.kugou.com/download?ver=1&client=pc&id=" + cand.id +
+      "&accesskey=" + cand.accesskey + "&fmt=krc&charset=utf8"));
+    var bin = atob(l.content), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var key = [0x40,0x47,0x61,0x77,0x5e,0x32,0x74,0x47,0x51,0x36,0x31,0x2d,0xce,0xd2,0x6e,0x69];
+    var dec = new Uint8Array(bytes.length - 4);
+    for (var j = 4; j < bytes.length; j++) dec[j - 4] = bytes[j] ^ key[(j - 4) % 16];
+    var txt = await new Response(new Blob([dec]).stream()
+      .pipeThrough(new DecompressionStream("deflate"))).text();
+    var lines = [];
+    txt.split(/\n/).forEach(function (line) {
+      var m = /^\[(\d+),(\d+)\](.*)$/.exec(line.trim()); if (!m) return;
+      var words = [], re = /<(\d+),(\d+),0>([^<]*)/g, w;
+      while ((w = re.exec(m[3])) !== null) {
+        if (w[3]) words.push({ startMs: +m[1] + +w[1], endMs: +m[1] + +w[1] + +w[2], text: w[3] });
+      }
+      if (words.length) lines.push({ startMs: +m[1], endMs: +m[1] + +m[2], words: words });
+    });
+    applyLines(lines, "Kugou");
+  } catch (e) { toast("Kugouから取得できませんでした（プロキシ設定が必要な場合があります）"); }
+}
 /* ----- mode / sub controls ----- */
 function setMode(mode, silent) {
   if (mode === "embed" && S.videos.length === 0) {
@@ -1232,6 +1319,9 @@ function renderSubRow() {
   unit.style.cssText = "font-size:12px;color:rgba(255,255,255,.8)";
   unit.textContent = "秒";
   row.appendChild(unit);
+  btn("歌詞: LyricsPlus", loadLyricsPlus);
+  btn("歌詞: NetEase", loadNetEase);
+  btn("歌詞: Kugou", loadKugou);
 }
 $("audioFile").addEventListener("change", function () {
   var f = $("audioFile").files[0];
