@@ -117,15 +117,15 @@
   }
   #lyrics::-webkit-scrollbar { display: none; }
   .line {
-    font-size: 21px; font-weight: 700; line-height: 1.4; color: rgba(255,255,255,.32);
-    padding: 9px 2px; cursor: pointer; transition: font-size .28s ease, color .28s ease;
+    font-size: clamp(23px, 6.4vw, 34px); font-weight: 700; line-height: 1.4; color: rgba(255,255,255,.32);
+    padding: 9px 2px; cursor: pointer; transition: transform .28s ease, color .28s ease;
+    transform-origin: left center;
     text-shadow: 0 1px 10px rgba(0,0,0,.35); word-break: break-word;
   }
   .line.past { color: rgba(255,255,255,.52); }
-  .line.current { font-size: clamp(27px, 7.2vw, 38px); color: rgba(255,255,255,.35); }
+  .line.current { transform: scale(1.13); color: rgba(255,255,255,.35); }
   @media (min-width: 560px) {
-    .line { font-size: 31px; }
-    .line.current { font-size: 38px; }
+    .line { font-size: 34px; }
   }
   .line .w { --p: 0%; }
   .line.current .w {
