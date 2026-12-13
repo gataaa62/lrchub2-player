@@ -159,6 +159,10 @@
     #playerView.bgVideo .line { font-size: clamp(15px, 4.4vw, 22px); }
     #playerView.bgVideo .line.current { font-size: clamp(17px, 5.2vw, 26px); }
   }
+  @media (orientation: portrait) and (max-width: 700px) {
+    #playerView.bgVideo #lyrics { left: 0; right: auto; width: 100vw; padding: 12px 12px 51px 20px; text-align: left; }
+    #playerView.bgVideo .line, #playerView.bgVideo .line .bgLine { text-align: left; }
+  }
   #playerView.bgVideo .line.adjacent { display: block; opacity: .55; }
   #playerView.bgVideo .line .bgLine { text-align: right; }
   #plainLyrics { font-size: 19px; font-weight: 600; line-height: 1.9; color: rgba(255,255,255,.85); white-space: pre-wrap; }
