@@ -1188,10 +1188,21 @@ function renderSubRow() {
   }
   /* fine offset adjust, all modes */
   btn("ずれ -0.1", function () { S.userAdjustMs -= 100; renderSubRow(); });
-  var lab = document.createElement("span");
-  lab.style.cssText = "font-size:12px;color:rgba(255,255,255,.8);min-width:52px;text-align:center";
-  lab.textContent = (S.userAdjustMs >= 0 ? "+" : "") + (S.userAdjustMs / 1000).toFixed(1) + "秒";
+  var lab = document.createElement("input");
+  lab.type = "number"; lab.step = "0.1"; lab.inputMode = "decimal";
+  lab.style.cssText = "font-size:13px;color:#fff;width:64px;text-align:center;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:5px 4px";
+  lab.value = (S.userAdjustMs / 1000).toFixed(1);
+  lab.title = "ずれ調整（秒）";
+  lab.addEventListener("change", function () {
+    var v = Number(lab.value);
+    if (isFinite(v)) S.userAdjustMs = Math.round(v * 1000);
+    renderSubRow();
+  });
   row.appendChild(lab);
+  var unit = document.createElement("span");
+  unit.style.cssText = "font-size:12px;color:rgba(255,255,255,.8)";
+  unit.textContent = "秒";
+  row.appendChild(unit);
   btn("ずれ +0.1", function () { S.userAdjustMs += 100; renderSubRow(); });
 }
 $("audioFile").addEventListener("change", function () {
