@@ -135,15 +135,15 @@
   @media (min-width: 560px) {
     .line { font-size: 34px; }
   }
-  .line .w { --p: 0%; }
+  .line .w { --p: 0%; color: var(--c, inherit); }
   .line.current .w {
-    background-image: linear-gradient(90deg, #fff var(--p), rgba(255,255,255,.34) var(--p));
+    background-image: linear-gradient(90deg, var(--c, #fff) var(--p), rgba(255,255,255,.34) var(--p));
     -webkit-background-clip: text; background-clip: text; color: transparent;
     text-shadow: none;
   }
   .line .bgLine { display: block; font-size: .56em; font-weight: 600; color: rgba(205,208,230,.55); margin-top: 3px; }
   .line .bgLine .w {
-    background-image: linear-gradient(90deg, #ffffff var(--p), rgba(205,208,230,.34) var(--p));
+    background-image: linear-gradient(90deg, var(--c, #ffffff) var(--p), rgba(205,208,230,.34) var(--p));
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
 
@@ -155,12 +155,12 @@
   }
   #playerView.bgVideo .line { display: none; text-align: right; font-size: clamp(22px, 3.9vw, 31px); white-space: nowrap; word-break: normal; }
   #playerView.bgVideo .line.current { display: block; font-size: clamp(26px, 4.6vw, 37px); transform: none; }
+  #playerView.bgVideo .line.adjacent { display: block; opacity: .55; }
+  #playerView.bgVideo .line .bgLine { text-align: right; }
   @media (orientation: portrait) and (max-width: 700px) {
     #playerView.bgVideo #lyrics { left: 0; right: auto; width: 100vw; padding: 12px 12px 51px 20px; text-align: left; }
     #playerView.bgVideo .line, #playerView.bgVideo .line .bgLine { text-align: left; }
   }
-  #playerView.bgVideo .line.adjacent { display: block; opacity: .55; }
-  #playerView.bgVideo .line .bgLine { text-align: right; }
   #plainLyrics { font-size: 19px; font-weight: 600; line-height: 1.9; color: rgba(255,255,255,.85); white-space: pre-wrap; }
   #pControls {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 4px 22px calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
@@ -731,16 +731,17 @@ function parseTtml(xml) {
       var pEnd = parseTtmlTime(p.getAttribute("end"));
       if (pBegin === null) continue;
       var words = [];
-      var walk = function (node, bg) {
+      var walk = function (node, bg, color) {
         for (var j = 0; j < node.childNodes.length; j++) {
           var ch = node.childNodes[j];
           if (ch.nodeType === 3) {
             var txt = ch.textContent;
             if (txt && txt.trim()) {
-              words.push({ startMs: pBegin, endMs: pEnd || pBegin + 1000, text: txt, bg: bg });
+              words.push({ startMs: pBegin, endMs: pEnd || pBegin + 1000, text: txt, bg: bg, color: color });
             }
           } else if (ch.nodeType === 1) {
             var role = ch.getAttribute("ttm:role") || ch.getAttribute("role") || "";
+            var chColor = ch.getAttribute("tts:color") || ch.getAttribute("color") || color;
             var isBg = bg || role === "x-bg";
             var b = parseTtmlTime(ch.getAttribute("begin"));
             var e = parseTtmlTime(ch.getAttribute("end"));
@@ -750,15 +751,15 @@ function parseTtml(xml) {
             }
             if (b !== null && !hasSpanChild) {
               var t = ch.textContent;
-              if (t) words.push({ startMs: b, endMs: e || b + 300, text: t, bg: isBg });
+              if (t) words.push({ startMs: b, endMs: e || b + 300, text: t, bg: isBg, color: chColor });
             } else {
-              walk(ch, isBg);
+              walk(ch, isBg, chColor);
             }
           }
         }
       };
       var pRole = p.getAttribute("ttm:role") || "";
-      walk(p, pRole === "x-bg");
+      walk(p, pRole === "x-bg", p.getAttribute("tts:color") || p.getAttribute("color") || null);
       if (words.length === 0) continue;
       if (!words.some(function (w) { return w.bg; })) words = markBg(words);
       lines.push({ startMs: pBegin, endMs: pEnd || words[words.length-1].endMs, words: words });
@@ -1118,6 +1119,7 @@ function renderLyrics() {
         var sp = document.createElement("span");
         sp.className = "w";
         sp.textContent = w.text;
+        if (w.color) sp.style.setProperty("--c", w.color);
         el.appendChild(sp);
         els.push({ el: sp, word: w, lastP: -1 });
       });
@@ -1136,6 +1138,7 @@ function renderLyrics() {
           var sp = document.createElement("span");
           sp.className = "w";
           sp.textContent = w.text;
+          if (w.color) sp.style.setProperty("--c", w.color);
           bgEl.appendChild(sp);
           els.push({ el: sp, word: w, lastP: -1 });
         });
