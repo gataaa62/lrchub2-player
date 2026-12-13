@@ -650,6 +650,79 @@ function buildLines(dynamicRaw, syncedRaw, plainRaw, harmonyRaw) {
   });
   return { lines: lines, plain: lines.length === 0 ? plainText.trim() : "", estimated: !hasDynamic && hasSynced };
 }
+
+/* TTML (animated_lyrics) parser: preferred when available. */
+function parseTtmlTime(v) {
+  if (!v) return null;
+  var m = /^(?:(\d+):)?(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?$/.exec(v.trim());
+  if (m) return ((Number(m[1]||0)*60 + Number(m[2]))*60 + Number(m[3]))*1000 + Number((m[4]||"0").padEnd(3,"0"));
+  var s2 = /^(\d+(?:\.\d+)?)s$/.exec(v.trim());
+  if (s2) return Math.round(Number(s2[1])*1000);
+  return null;
+}
+function parseTtml(xml) {
+  try {
+    var doc = new DOMParser().parseFromString(xml, "text/xml");
+    if (doc.querySelector("parsererror")) return null;
+    var ps = doc.getElementsByTagName("p");
+    var lines = [];
+    for (var i = 0; i < ps.length; i++) {
+      var p = ps[i];
+      var pBegin = parseTtmlTime(p.getAttribute("begin"));
+      var pEnd = parseTtmlTime(p.getAttribute("end"));
+      if (pBegin === null) continue;
+      var words = [];
+      var walk = function (node, bg) {
+        for (var j = 0; j < node.childNodes.length; j++) {
+          var ch = node.childNodes[j];
+          if (ch.nodeType === 3) {
+            var txt = ch.textContent;
+            if (txt && txt.trim()) {
+              words.push({ startMs: pBegin, endMs: pEnd || pBegin + 1000, text: txt, bg: bg });
+            }
+          } else if (ch.nodeType === 1) {
+            var role = ch.getAttribute("ttm:role") || ch.getAttribute("role") || "";
+            var isBg = bg || role === "x-bg";
+            var b = parseTtmlTime(ch.getAttribute("begin"));
+            var e = parseTtmlTime(ch.getAttribute("end"));
+            var hasSpanChild = false;
+            for (var k = 0; k < ch.childNodes.length; k++) {
+              if (ch.childNodes[k].nodeType === 1) hasSpanChild = true;
+            }
+            if (b !== null && !hasSpanChild) {
+              var t = ch.textContent;
+              if (t) words.push({ startMs: b, endMs: e || b + 300, text: t, bg: isBg });
+            } else {
+              walk(ch, isBg);
+            }
+          }
+        }
+      };
+      var pRole = p.getAttribute("ttm:role") || "";
+      walk(p, pRole === "x-bg");
+      if (words.length === 0) continue;
+      if (!words.some(function (w) { return w.bg; })) words = markBg(words);
+      lines.push({ startMs: pBegin, endMs: pEnd || words[words.length-1].endMs, words: words });
+    }
+    if (lines.length === 0) return null;
+    lines.sort(function (a, b) { return a.startMs - b.startMs; });
+    /* merge bg-only lines into previous main line */
+    var merged = [];
+    lines.forEach(function (line) {
+      var allBg = line.words.every(function (w) { return w.bg; });
+      var prev = merged[merged.length - 1];
+      if (allBg && prev && line.startMs - prev.startMs < 15000) {
+        if (prev.words.some(function (w) { return w.bg; })) {
+          prev.words.push({ startMs: line.startMs, endMs: line.startMs, text: "\n", bg: true });
+        }
+        line.words.forEach(function (w) { prev.words.push(w); });
+        prev.endMs = Math.max(prev.endMs, line.endMs);
+      } else merged.push(line);
+    });
+    return { lines: merged, plain: "", estimated: false };
+  } catch (e) { return null; }
+}
+
 var VIDEO_ID_RE = /^[A-Za-z0-9_-]{6,20}$/;
 function videoIdFromUrl(url) {
   var m = /[?&]v=([A-Za-z0-9_-]{6,20})/.exec(url || "") ||
@@ -766,7 +839,8 @@ async function loadSong(title, artist) {
   try {
     var r = await fetchJson("/api/lyrics", { track: title, artist: artist }, retryNote("取得中"));
     var d = r.data;
-    var built = buildLines(d.dynamic_lrc || d.dynamic_lyrics || "", d.synced_lyrics || d.lyrics || "",
+    var built = (d.animated_lyrics && parseTtml(d.animated_lyrics)) ||
+      buildLines(d.dynamic_lrc || d.dynamic_lyrics || "", d.synced_lyrics || d.lyrics || "",
                            d.plain_lyrics || "", d.harmony_lyrics || "");
     if (built.lines.length === 0 && !built.plain) {
       setStatus(d.instrumental
