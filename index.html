@@ -996,7 +996,17 @@ function scrollToLine(li, smooth) {
   var target = wrap.scrollTop + (el.getBoundingClientRect().top - wrap.getBoundingClientRect().top)
     - wrap.clientHeight * 0.38 + el.offsetHeight / 2;
   programmaticScrollUntil = performance.now() + 1500;
-  wrap.scrollTo({ top: Math.max(0, target), behavior: smooth ? "smooth" : "auto" });
+  target = Math.max(0, target);
+  if (!smooth) { wrap.scrollTop = target; return; }
+  var from = wrap.scrollTop, t0 = performance.now();
+  cancelAnimationFrame(S.scrollAnim);
+  var step = function () {
+    var k = Math.min(1, (performance.now() - t0) / 450);
+    var e = 1 - Math.pow(1 - k, 3);
+    wrap.scrollTop = from + (target - from) * e;
+    if (k < 1) S.scrollAnim = requestAnimationFrame(step);
+  };
+  S.scrollAnim = requestAnimationFrame(step);
 }
 
 /* ----- mode / sub controls ----- */
