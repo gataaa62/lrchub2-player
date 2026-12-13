@@ -1228,7 +1228,17 @@ function seekSourceMs(ms) {
   if (S.mode === "embed") {
     ensureYtPlayer();
     if (yt.ready && yt.player) {
-      yt.player.seekTo(ms / 1000, true);
+      var v = currentVideo();
+      /* seekTo alone can restart from 0 on mobile when cued/paused;
+         load/cue with startSeconds is reliable. */
+      if (S.playing || yt.pendingPlay) {
+        yt.player.loadVideoById({ videoId: v.videoId, startSeconds: ms / 1000 });
+      } else if (yt.state === 1 || yt.state === 3) {
+        yt.player.seekTo(ms / 1000, true);
+      } else {
+        yt.player.cueVideoById({ videoId: v.videoId, startSeconds: ms / 1000 });
+      }
+      yt.cuedId = v.videoId;
       yt.baseMs = ms; yt.baseStamp = performance.now();
     } else yt.pendingSeekMs = ms;
   } else if (S.mode === "audio") {
