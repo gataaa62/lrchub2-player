@@ -252,7 +252,7 @@
 
   <details class="panel" id="manualPanel">
     <summary>歌詞と動画を直接指定する</summary>
-    <p>LRCHub2に無い曲や、検索が使えないとき用です。単語タグ付き（<code>&lt;00:00.00&gt;</code>）・行タグ付きどちらのLRCでも貼れます。</p>
+    <p>LRCHub2に無い曲や、検索が使えないとき用です。単語タグ付き（<code>&lt;00:00.00&gt;</code>）・行タグ付きどちらのLRCでも、TTML（<code>tts:color</code>の色付き含む）でも貼れます。</p>
     <div class="field">
       <label for="manualTitle">曲名</label>
       <input id="manualTitle" type="text" autocomplete="off" />
@@ -270,8 +270,8 @@
       <input id="manualOffset" type="text" inputmode="text" pattern="-?[0-9]*\.?[0-9]*" value="0" />
     </div>
     <div class="field">
-      <label for="manualLrc">LRC歌詞</label>
-      <textarea id="manualLrc" placeholder="[00:00.00]&lt;00:00.00&gt;歌&lt;00:00.50&gt;詞..."></textarea>
+      <label for="manualLrc">LRC / TTML歌詞</label>
+      <textarea id="manualLrc" placeholder="[00:00.00]&lt;00:00.00&gt;歌&lt;00:00.50&gt;詞... または &lt;tt ...&gt;...&lt;/tt&gt;"></textarea>
     </div>
     <div class="field">
       <label><input id="manualZero" type="checkbox" /> 再生時に00:00.00から始まるように変換する</label>
@@ -719,6 +719,15 @@ function parseTtmlTime(v) {
   if (s2) return Math.round(Number(s2[1])*1000);
   return null;
 }
+/* muse:gradient="#RRGGBB,#RRGGBB,angle" (TTML色付けツール): interpolate per word along the line. */
+function gradientColorAt(grad, t) {
+  var parts = String(grad).split(",");
+  var hex = function (h) { h = h.trim().replace(/^#/, ""); return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)]; };
+  if (parts.length < 2 || !/^[0-9a-fA-F]{6}$/.test(parts[0].trim().replace(/^#/, "")) || !/^[0-9a-fA-F]{6}$/.test(parts[1].trim().replace(/^#/, ""))) return null;
+  var a = hex(parts[0]), b = hex(parts[1]);
+  var c = a.map(function (v, i) { return Math.round(v + (b[i] - v) * t); });
+  return "rgb(" + c.join(",") + ")";
+}
 function parseTtml(xml) {
   try {
     var doc = new DOMParser().parseFromString(xml, "text/xml");
@@ -731,17 +740,20 @@ function parseTtml(xml) {
       var pEnd = parseTtmlTime(p.getAttribute("end"));
       if (pBegin === null) continue;
       var words = [];
-      var walk = function (node, bg, color) {
+      var walk = function (node, bg, color, grad, explicit) {
         for (var j = 0; j < node.childNodes.length; j++) {
           var ch = node.childNodes[j];
           if (ch.nodeType === 3) {
             var txt = ch.textContent;
             if (txt && txt.trim()) {
-              words.push({ startMs: pBegin, endMs: pEnd || pBegin + 1000, text: txt, bg: bg, color: color });
+              words.push({ startMs: pBegin, endMs: pEnd || pBegin + 1000, text: txt, bg: bg, color: color, grad: explicit ? null : grad });
             }
           } else if (ch.nodeType === 1) {
             var role = ch.getAttribute("ttm:role") || ch.getAttribute("role") || "";
-            var chColor = ch.getAttribute("tts:color") || ch.getAttribute("color") || color;
+            var ownColor = ch.getAttribute("tts:color") || ch.getAttribute("color");
+            var chColor = ownColor || color;
+            var chGrad = ch.getAttribute("muse:gradient") || grad;
+            var chExplicit = ownColor ? !ch.getAttribute("muse:gradient") : explicit;
             var isBg = bg || role === "x-bg";
             var b = parseTtmlTime(ch.getAttribute("begin"));
             var e = parseTtmlTime(ch.getAttribute("end"));
@@ -751,15 +763,27 @@ function parseTtml(xml) {
             }
             if (b !== null && !hasSpanChild) {
               var t = ch.textContent;
-              if (t) words.push({ startMs: b, endMs: e || b + 300, text: t, bg: isBg, color: chColor });
+              if (t) words.push({ startMs: b, endMs: e || b + 300, text: t, bg: isBg, color: chColor, grad: chExplicit ? null : chGrad });
             } else {
-              walk(ch, isBg, chColor);
+              walk(ch, isBg, chColor, chGrad, chExplicit);
             }
           }
         }
       };
       var pRole = p.getAttribute("ttm:role") || "";
-      walk(p, pRole === "x-bg", p.getAttribute("tts:color") || p.getAttribute("color") || null);
+      walk(p, pRole === "x-bg", p.getAttribute("tts:color") || p.getAttribute("color") || null, p.getAttribute("muse:gradient") || null, false);
+      /* assign interpolated colors to gradient words, by position within their group */
+      [false, true].forEach(function (bgFlag) {
+        var gw = words.filter(function (w) { return w.grad && w.bg === bgFlag; });
+        var total = gw.reduce(function (n, w) { return n + w.text.length; }, 0);
+        var pos = 0;
+        gw.forEach(function (w) {
+          var t = total > 1 ? (pos + w.text.length / 2) / total : 0;
+          var c = gradientColorAt(w.grad, Math.min(1, t));
+          if (c) w.color = c;
+          pos += w.text.length;
+        });
+      });
       if (words.length === 0) continue;
       if (!words.some(function (w) { return w.bg; })) words = markBg(words);
       lines.push({ startMs: pBegin, endMs: pEnd || words[words.length-1].endMs, words: words });
@@ -946,7 +970,8 @@ async function loadSong(title, artist) {
 /* manual entry */
 $("manualPlayBtn").addEventListener("click", function () {
   var lrc = $("manualLrc").value;
-  var built = (lrc.indexOf("<tt") >= 0 && parseTtml(lrc)) || buildLines(lrc, lrc, "", "");
+  var looksTtml = /<\s*(\?xml|tt[\s>]|p\s[^>]*begin\s*=)/.test(lrc);
+  var built = (looksTtml && parseTtml(lrc)) || buildLines(lrc, lrc, "", "");
   if ($("manualZero").checked && built.lines.length) {
     var shift = -built.lines[0].startMs;
     built.lines.forEach(function (line) {
@@ -959,7 +984,7 @@ $("manualPlayBtn").addEventListener("click", function () {
     });
   }
   var plain = built.lines.length === 0 ? lrc.trim() : "";
-  if (built.lines.length === 0 && !plain) { setStatus("LRC歌詞を入力してください。", true); return; }
+  if (built.lines.length === 0 && !plain) { setStatus("LRC / TTML歌詞を入力してください。", true); return; }
   var vidRaw = $("manualVideo").value.trim();
   var vid = VIDEO_ID_RE.test(vidRaw) ? vidRaw : videoIdFromUrl(vidRaw);
   var offsetSec = Number($("manualOffset").value);
