@@ -130,7 +130,7 @@
     text-shadow: none;
   }
   .line .bgLine { display: block; font-size: .56em; font-weight: 600; color: rgba(205,208,230,.55); margin-top: 3px; }
-  .line.current .bgLine .w {
+  .line .bgLine .w {
     background-image: linear-gradient(90deg, #d7daff var(--p), rgba(205,208,230,.34) var(--p));
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
@@ -1493,12 +1493,16 @@ function updateLyrics(lyricMs) {
       el.classList.toggle("past", i < idx);
     });
     if (prev >= 0 && S.wordEls[prev]) {
-      S.wordEls[prev].forEach(function (we) { we.el.style.setProperty("--p", "0%"); we.lastP = -1; });
+      S.wordEls[prev].forEach(function (we) {
+        if (!we.word.bg) { we.el.style.setProperty("--p", "0%"); we.lastP = -1; }
+      });
     }
     if (idx >= 0 && S.follow) scrollToLine(idx, true);
   }
-  if (idx >= 0 && S.wordEls[idx]) {
-    S.wordEls[idx].forEach(function (we) {
+  for (var li = Math.max(0, idx - 2); li <= idx; li++) {
+    if (!S.wordEls[li]) continue;
+    S.wordEls[li].forEach(function (we) {
+      if (li !== idx && !we.word.bg) return;
       var w = we.word;
       var p;
       if (lyricMs >= w.endMs) p = 100;
