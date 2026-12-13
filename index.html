@@ -1136,8 +1136,9 @@ function scrollToLine(li, smooth) {
   var el = S.lineEls[li];
   if (!el) return;
   var wrap = $("lyrics");
+  var headOverlap = Math.max(0, $("pHeader").getBoundingClientRect().bottom - wrap.getBoundingClientRect().top);
   var target = wrap.scrollTop + (el.getBoundingClientRect().top - wrap.getBoundingClientRect().top)
-    - 8;
+    - 8 - headOverlap;
   programmaticScrollUntil = performance.now() + 1500;
   target = Math.max(0, target);
   if (!smooth) { wrap.scrollTop = target; return; }
