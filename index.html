@@ -1248,7 +1248,7 @@ function seekSourceMs(ms) {
       var v = currentVideo();
       yt.lastSeekAt = performance.now();
       if (S.playing) yt.wantPlaying = true;
-      yt.player.seekTo(ms / 1000, false);
+      yt.player.seekTo(ms / 1000, true);
       if (S.playing || yt.pendingPlay) {
         yt.wantPlaying = true;
         try { yt.player.playVideo(); } catch (e) {}
@@ -1261,7 +1261,7 @@ function seekSourceMs(ms) {
           try {
             var now = yt.player.getCurrentTime() * 1000;
             if (Math.abs(now - ms) > 4000 && now < ms - 4000) {
-              yt.player.seekTo(ms / 1000, false);
+              yt.player.seekTo(ms / 1000, true);
               yt.baseMs = ms; yt.baseStamp = performance.now();
             }
           } catch (e) {}
