@@ -1655,9 +1655,10 @@ function ensureYtPlayer() {
     yt.player = new YT.Player("ytPlayer", {
       width: "100%", height: "100%",
       videoId: v.videoId,
-      playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, disablekb: 1, fs: 0, iv_load_policy: 3 },
+      playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, disablekb: 1, fs: 0, iv_load_policy: 3, vq: "hd1080" },
       events: {
         onReady: function () {
+          try { yt.player.setPlaybackQuality("hd1080"); } catch (err) {}
           yt.ready = true;
           yt.loading = false;
           yt.cuedId = v.videoId;
@@ -1669,6 +1670,14 @@ function ensureYtPlayer() {
         },
         onStateChange: function (e) {
           yt.state = e.data;
+          if (e.data === 1 || e.data === 3) {
+            try {
+              var q = yt.player.getPlaybackQuality();
+              if (["hd1080","hd1440","hd2160","highres"].indexOf(q) < 0) {
+                yt.player.setPlaybackQuality("hd1080");
+              }
+            } catch (err) {}
+          }
           syncYtBase();
           if (e.data === 2 && yt.wantPlaying && performance.now() - (yt.lastSeekAt || 0) < 4000) {
             try { yt.player.playVideo(); } catch (err) {}
@@ -1678,6 +1687,11 @@ function ensureYtPlayer() {
           pokeChrome();
         },
         onPlaybackRateChange: function () { syncYtBase(); },
+        onPlaybackQualityChange: function (e) {
+          if (["hd1080","hd1440","hd2160","highres"].indexOf(e.data) < 0) {
+            try { yt.player.setPlaybackQuality("hd1080"); } catch (err) {}
+          }
+        },
         onError: function (e) {
           var msgs = {
             2: "動画IDが正しくありません。",
