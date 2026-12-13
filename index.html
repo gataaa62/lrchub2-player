@@ -1013,7 +1013,7 @@ showProxyState();
 var S = {
   open: false, title: "", artist: "", lines: [], plain: "", videos: [], videoIdx: 0,
   mode: "embed", playing: false, userAdjustMs: 0, videoShown: true,
-  currentLine: -1, follow: true, followTimer: 0, idleTimer: 0,
+  currentLine: -1, follow: true, followTimer: 0, idleTimer: 0, zeroBased: false, zeroShiftMs: 0,
   wordEls: [], lineEls: [], raf: 0, plainMode: false
 };
 var yt = { player: null, ready: false, loading: false, pollTimer: 0,
@@ -1038,7 +1038,7 @@ function adjustKey() { return "lrchub2Adjust:" + S.title + "\n" + S.artist; }
 function openPlayer(song) {
   S.title = song.title; S.artist = song.artist;
   S.lines = song.lines; S.plain = song.plain; S.videos = song.videos;
-  S.videoIdx = 0; S.currentLine = -1; S.follow = true;
+  S.videoIdx = 0; S.currentLine = -1; S.follow = true; S.zeroBased = false; S.zeroShiftMs = 0;
   S.userAdjustMs = 0;
   try {
     var saved = Number(localStorage.getItem(adjustKey()));
@@ -1505,6 +1505,27 @@ function renderSubRow() {
   if (S.mode === "audio") {
     btn(audioUrl ? "音源ファイルを変更" : "音源ファイルを選ぶ", function () { $("audioFile").click(); });
   }
+  btn("00:00変換" + (S.zeroBased ? ": ON" : ": OFF"), function () {
+    if (!S.lines.length) return;
+    var shift = S.zeroBased ? -S.zeroShiftMs : -S.lines[0].startMs;
+    if (!S.zeroBased) S.zeroShiftMs = shift;
+    S.lines.forEach(function (line) {
+      line.startMs = Math.max(0, line.startMs + shift);
+      line.endMs = Math.max(0, line.endMs + shift);
+      line.words.forEach(function (w) {
+        w.startMs = Math.max(0, w.startMs + shift);
+        w.endMs = Math.max(0, w.endMs + shift);
+      });
+      if (line.bgWords) line.bgWords.forEach(function (w) {
+        w.startMs = Math.max(0, w.startMs + shift);
+        w.endMs = Math.max(0, w.endMs + shift);
+      });
+    });
+    S.zeroBased = !S.zeroBased;
+    S.currentLine = -1;
+    renderLyrics();
+    renderSubRow();
+  }, S.zeroBased);
   /* fine offset adjust (keyboard input), all modes */
   var lab0 = document.createElement("span");
   lab0.style.cssText = "font-size:12px;color:rgba(255,255,255,.8)";
