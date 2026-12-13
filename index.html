@@ -951,6 +951,7 @@ function renderLyrics() {
     if (mainWords.length === 0 && bgWords.length === 0) el.textContent = "♪";
     el.addEventListener("click", function () {
       if (suppressLineClick) return;
+      yt.pendingPlay = true;
       seekLyric(line.startMs);
       play();
       S.follow = true;
