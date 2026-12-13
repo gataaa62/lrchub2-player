@@ -868,7 +868,7 @@ function renderCandidates(cands) {
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "cand";
-    var badges = "";
+    var badges = '<span class="badge">取得先: LRCHub2</span>';
     if (c.hasDynamic) badges += '<span class="badge hot">単語同期</span>';
     else if (c.hasLrc) badges += '<span class="badge">行同期</span>';
     else if (c.hasPlain) badges += '<span class="badge">歌詞のみ</span>';
