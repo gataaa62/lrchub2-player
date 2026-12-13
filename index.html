@@ -263,7 +263,7 @@
     </div>
     <div class="field">
       <label for="manualOffset">動画の何秒目で歌詞が始まるか（秒）</label>
-      <input id="manualOffset" type="number" step="0.1" value="0" />
+      <input id="manualOffset" type="text" inputmode="text" pattern="-?[0-9]*\.?[0-9]*" value="0" />
     </div>
     <div class="field">
       <label for="manualLrc">LRC歌詞</label>
@@ -1217,7 +1217,7 @@ function renderSubRow() {
   lab0.textContent = "ずれ調整";
   row.appendChild(lab0);
   var lab = document.createElement("input");
-  lab.type = "number"; lab.step = "0.1"; lab.inputMode = "decimal";
+  lab.type = "text"; lab.inputMode = "text"; lab.setAttribute("pattern", "-?[0-9]*\.?[0-9]*");
   lab.style.cssText = "font-size:13px;color:#fff;width:64px;text-align:center;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:5px 4px";
   lab.value = (S.userAdjustMs / 1000).toFixed(1);
   lab.title = "ずれ調整（秒）";
