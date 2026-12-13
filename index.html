@@ -269,6 +269,9 @@
       <label for="manualLrc">LRC歌詞</label>
       <textarea id="manualLrc" placeholder="[00:00.00]&lt;00:00.00&gt;歌&lt;00:00.50&gt;詞..."></textarea>
     </div>
+    <div class="field">
+      <label><input id="manualZero" type="checkbox" /> 再生時に00:00.00から始まるように変換する</label>
+    </div>
     <div class="rowBtns">
       <button class="ghostBtn" id="manualPlayBtn" type="button">この内容で再生</button>
     </div>
@@ -939,6 +942,17 @@ async function loadSong(title, artist) {
 $("manualPlayBtn").addEventListener("click", function () {
   var lrc = $("manualLrc").value;
   var built = (lrc.indexOf("<tt") >= 0 && parseTtml(lrc)) || buildLines(lrc, lrc, "", "");
+  if ($("manualZero").checked && built.lines.length) {
+    var shift = -built.lines[0].startMs;
+    built.lines.forEach(function (line) {
+      line.startMs = Math.max(0, line.startMs + shift);
+      line.endMs = Math.max(0, line.endMs + shift);
+      line.words.forEach(function (w) {
+        w.startMs = Math.max(0, w.startMs + shift);
+        w.endMs = Math.max(0, w.endMs + shift);
+      });
+    });
+  }
   var plain = built.lines.length === 0 ? lrc.trim() : "";
   if (built.lines.length === 0 && !plain) { setStatus("LRC歌詞を入力してください。", true); return; }
   var vidRaw = $("manualVideo").value.trim();
