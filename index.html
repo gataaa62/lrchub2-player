@@ -1253,6 +1253,132 @@ function seekSourceMs(ms) {
         yt.wantPlaying = true;
         try { yt.player.playVideo(); } catch (e) {}
       }
+      yt.cuedId = v.videoId;
+          clearTimeout(yt.readyTimer);
+          startYtPoll();
+          if (yt.pendingSeekMs !== null) { yt.player.seekTo(yt.pendingSeekMs / 1000, true); yt.pendingSeekMs = null; }
+          if (yt.pendingPlay) { yt.pendingPlay = false; yt.player.playVideo(); }
+        },
+        onStateChange: function (e) {
+          yt.state = e.data;
+          syncYtBase();
+          if (e.data === 2 && yt.wantPlaying && performance.now() - (yt.lastSeekAt || 0) < 4000) {
+            try { yt.player.playVideo(); } catch (err) {}
+          }
+          S.playing = e.data === 1 || (e.data === 2 && yt.wantPlaying);
+          updatePlayIcon();
+          pokeChrome();
+        },
+        onPlaybackRateChange: function () { syncYtBase(); },
+        onError: function (e) {
+          var msgs = {
+            2: "動画IDが正しくありません。",
+            5: "HTML5プレーヤーで再生できませんでした。",
+            100: "動画が見つかりません（削除・非公開）。",
+            101: "この動画は埋め込み再生が許可されていません。",
+            150: "この動画は埋め込み再生が許可されていません。",
+            153: "埋め込み再生がブロックされました（ボット確認の可能性）。"
+          };
+          toast((msgs[e.data] || "YouTube埋め込みでエラーが発生しました（" + e.data + "）。") +
+                " 手動同期か音源ファイルで再生できます。", 6000);
+          S.playing = false;
+          updatePlayIcon();
+        }
+      }
+    });
+    clearTimeout(yt.readyTimer);
+    yt.readyTimer = setTimeout(function () {
+      if (!yt.ready) {
+        toast("YouTubeプレーヤーの準備が完了しませんでした。通信環境を確認するか、手動同期・音源ファイルをお試しください。", 6000);
+        yt.loading = false;
+      }
+    }, 12000);
+  };
+  if (window.YT && window.YT.Player) { create(); return; }
+  var prev = window.onYouTubeIframeAPIReady;
+  window.onYouTubeIframeAPIReady = function () { if (prev) prev(); create(); };
+  if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+    var s = document.createElement("script");
+    s.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(s);
+  }
+}
+function syncYtBase() {
+  if (!yt.player || !yt.ready) return;
+  try {
+    yt.baseMs = yt.player.getCurrentTime() * 1000;
+    yt.rate = yt.player.getPlaybackRate() || 1;
+    var d = yt.player.getDuration();
+    if (d > 0) yt.durationMs = d * 1000;
+  } catch (e) { /* player not ready */ }
+  yt.baseStamp = performance.now();
+}
+function startYtPoll() {
+  clearInterval(yt.pollTimer);
+  yt.pollTimer = setInterval(syncYtBase, 100);
+}
+
+/* ----- unified transport ----- */
+function manualNow() {
+  return manual.playing ? manual.baseMs + (performance.now() - manual.stamp) : manual.baseMs;
+}
+function sourceNowMs() {
+  if (S.mode === "embed") {
+    if (!yt.ready) return yt.pendingSeekMs || 0;
+    return yt.state === 1 ? yt.baseMs + (performance.now() - yt.baseStamp) * yt.rate : yt.baseMs;
+  }
+  if (S.mode === "audio") return (audioEl.currentTime || 0) * 1000;
+  return manualNow();
+}
+function sourceDurationMs() {
+  if (S.mode === "embed") return yt.durationMs;
+  if (S.mode === "audio") return isFinite(audioEl.duration) ? audioEl.duration * 1000 : 0;
+  var last = S.lines[S.lines.length - 1];
+  return last ? last.endMs + 2000 : 0;
+}
+function play() {
+  if (S.mode === "embed") {
+    yt.wantPlaying = true;
+    ensureYtPlayer();
+    if (yt.ready && yt.player) yt.player.playVideo();
+    else { yt.pendingPlay = true; toast("YouTubeプレーヤーを準備しています…"); }
+  } else if (S.mode === "audio") {
+    if (!audioUrl) { $("audioFile").click(); return; }
+    audioEl.play();
+  } else {
+    manual.baseMs = manualNow();
+    manual.stamp = performance.now();
+    manual.playing = true;
+    S.playing = true;
+    updatePlayIcon();
+  }
+  pokeChrome();
+}
+function pauseAll() {
+  yt.wantPlaying = false;
+  if (yt.player && yt.ready) { try { yt.player.pauseVideo(); } catch (e) {} }
+  yt.pendingPlay = false;
+  if (!audioEl.paused) audioEl.pause();
+  manual.baseMs = manualNow();
+  manual.playing = false;
+  clearInterval(manual.countdownTimer);
+  $("countdown").classList.add("hidden");
+  S.playing = false;
+  updatePlayIcon();
+}
+function seekSourceMs(ms) {
+  ms = Math.max(0, ms);
+  if (S.mode === "embed") {
+    ensureYtPlayer();
+    if (yt.ready && yt.player) {
+      var v = currentVideo();
+      yt.lastSeekAt = performance.now();
+      if (S.playing) yt.wantPlaying = true;
+      yt.player.seekTo(ms / 1000, true);
+      if (S.playing || yt.pendingPlay) {
+        yt.wantPlaying = true;
+        try { yt.player.playVideo(); } catch (e) {}
+      }
       /* Some mobile players ignore the first seek and restart from 0;
          verify shortly after and seek again once if needed. */
       clearTimeout(yt.seekRetryTimer);
