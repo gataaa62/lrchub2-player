@@ -106,7 +106,7 @@
     backdrop-filter: blur(6px);
   }
   #videoArea { position: relative; z-index: 2; display: flex; justify-content: center; padding: 0; }
-  #videoBox { width: min(100%, calc(54dvh * 16 / 9)); aspect-ratio: 16 / 9; border-radius: 0; overflow: hidden; background: #000; box-shadow: 0 10px 34px rgba(0,0,0,.5); }
+  #videoBox { width: min(100%, calc(42dvh * 16 / 9)); aspect-ratio: 16 / 9; border-radius: 0; overflow: hidden; background: #000; box-shadow: 0 10px 34px rgba(0,0,0,.5); }
   #videoBox iframe, #videoBox > div { width: 100%; height: 100%; border: 0; display: block; }
   #lyrics {
     position: relative; z-index: 2; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -288,10 +288,6 @@
     <div id="bgShade"></div>
   </div>
 
-  <div id="videoArea" class="hidden">
-    <div id="videoBox"><div id="ytPlayer"></div></div>
-  </div>
-
   <header id="pHeader" class="chrome">
     <img id="pThumb" alt="" />
     <div id="pTitles">
@@ -300,6 +296,10 @@
     </div>
   </header>
 
+
+  <div id="videoArea" class="hidden">
+    <div id="videoBox"><div id="ytPlayer"></div></div>
+  </div>
 
   <div id="lyrics"></div>
 
