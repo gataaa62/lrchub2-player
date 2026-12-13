@@ -353,6 +353,7 @@
     <div id="modeRow">
       <button class="modeBtn" data-mode="embed" type="button">埋め込み</button>
       <button class="modeBtn" data-mode="audio" type="button">音源ファイル</button>
+      <button class="modeBtn hidden" data-mode="manual" id="manualModeBtn" type="button">手動同期</button>
       <button class="modeBtn" id="videoToggleBtn" type="button">動画を隠す</button>
       <button class="modeBtn" id="backBtn" type="button">他の曲を再生</button>
       <button class="modeBtn" id="bgToggleBtn" type="button">背景: サムネ</button>
@@ -1025,6 +1026,12 @@ function openPlayer(song) {
   S.videoIdx = 0; S.userAdjustMs = 0; S.currentLine = -1; S.follow = true;
   S.plainMode = song.lines.length === 0;
   S.mode = song.videos.length > 0 ? "embed" : "audio";
+  /* manual-sync button stays hidden normally (user removed it); it only
+     appears when there is no video, or embed playback failed on this
+     device before (e.g. YouTube blocked by a filter) */
+  var embedFailedBefore = false;
+  try { embedFailedBefore = localStorage.getItem("lrchub2EmbedFailed") === "1"; } catch (e) {}
+  $("manualModeBtn").classList.toggle("hidden", song.videos.length > 0 && !embedFailedBefore);
   S.open = true;
   $("pTitle").textContent = S.title;
   $("pArtist").textContent = S.artist;
@@ -1185,6 +1192,25 @@ async function openExtra(title, artist, loader, src) {
     try {
       var r = await fetchJson("/api/lyrics", { track: title, artist: artist });
       videos = parseVideoLinks(r.data);
+      /* extra sources often use a different intro length than the
+         LRCHub2 version the video offset was made for; align the
+         first line start to LRCHub2's first line start */
+      var d = r.data;
+      var mFirst = /\[(\d+):(\d{2})(?:\.(\d{1,3}))?\]/.exec(d.dynamic_lrc || d.dynamic_lyrics || d.synced_lyrics || d.lyrics || "");
+      if (mFirst && lines.length) {
+        var dynFirst = (Number(mFirst[1])*60 + Number(mFirst[2]))*1000 + Number((mFirst[3]||"0").padEnd(3,"0"));
+        var shift = dynFirst - lines[0].startMs;
+        if (Math.abs(shift) > 50 && Math.abs(shift) < 60000) {
+          lines.forEach(function (line) {
+            line.startMs = Math.max(0, line.startMs + shift);
+            line.endMs = Math.max(0, line.endMs + shift);
+            line.words.forEach(function (w) {
+              w.startMs = Math.max(0, w.startMs + shift);
+              w.endMs = Math.max(0, w.endMs + shift);
+            });
+          });
+        }
+      }
     } catch (e) {}
     openPlayer({ title: title, artist: artist, lines: lines, plain: "", videos: videos });
   } catch (e) { setStatus(src + "から取得できませんでした。", true); }
@@ -1397,6 +1423,10 @@ async function loadKugou() {
   } catch (e) { toast("Kugouから取得できませんでした（プロキシ設定が必要な場合があります）"); }
 }
 /* ----- mode / sub controls ----- */
+function showManualFallback() {
+  $("manualModeBtn").classList.remove("hidden");
+  try { localStorage.setItem("lrchub2EmbedFailed", "1"); } catch (e) {}
+}
 function setMode(mode, silent) {
   if (mode === "embed" && S.videos.length === 0) {
     if (!silent) toast("紐付けられたYouTube動画がありません。手動同期か音源ファイルをお使いください。");
@@ -1613,8 +1643,9 @@ function ensureYtPlayer() {
             150: "この動画は埋め込み再生が許可されていません。",
             153: "埋め込み再生がブロックされました（ボット確認の可能性）。"
           };
+          showManualFallback();
           toast((msgs[e.data] || "YouTube埋め込みでエラーが発生しました（" + e.data + "）。") +
-                " 手動同期か音源ファイルで再生できます。", 6000);
+                " 下の「手動同期」か「音源ファイル」で再生できます。", 6000);
           S.playing = false;
           updatePlayIcon();
         }
@@ -1623,7 +1654,8 @@ function ensureYtPlayer() {
     clearTimeout(yt.readyTimer);
     yt.readyTimer = setTimeout(function () {
       if (!yt.ready) {
-        toast("YouTubeプレーヤーの準備が完了しませんでした。通信環境を確認するか、手動同期・音源ファイルをお試しください。", 6000);
+        showManualFallback();
+        toast("YouTubeプレーヤーの準備が完了しませんでした。下の「手動同期」か「音源ファイル」で再生できます。", 6000);
         yt.loading = false;
       }
     }, 12000);
