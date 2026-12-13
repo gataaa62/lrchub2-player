@@ -1186,8 +1186,11 @@ function renderSubRow() {
   if (S.mode === "audio") {
     btn(audioUrl ? "音源ファイルを変更" : "音源ファイルを選ぶ", function () { $("audioFile").click(); });
   }
-  /* fine offset adjust, all modes */
-  btn("ずれ -0.1", function () { S.userAdjustMs -= 100; renderSubRow(); });
+  /* fine offset adjust (keyboard input), all modes */
+  var lab0 = document.createElement("span");
+  lab0.style.cssText = "font-size:12px;color:rgba(255,255,255,.8)";
+  lab0.textContent = "ずれ調整";
+  row.appendChild(lab0);
   var lab = document.createElement("input");
   lab.type = "number"; lab.step = "0.1"; lab.inputMode = "decimal";
   lab.style.cssText = "font-size:13px;color:#fff;width:64px;text-align:center;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:5px 4px";
@@ -1203,7 +1206,6 @@ function renderSubRow() {
   unit.style.cssText = "font-size:12px;color:rgba(255,255,255,.8)";
   unit.textContent = "秒";
   row.appendChild(unit);
-  btn("ずれ +0.1", function () { S.userAdjustMs += 100; renderSubRow(); });
 }
 $("audioFile").addEventListener("change", function () {
   var f = $("audioFile").files[0];
