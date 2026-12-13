@@ -153,8 +153,12 @@
     text-align: right; overflow: hidden;
     -webkit-mask-image: none; mask-image: none;
   }
-  #playerView.bgVideo .line { display: none; text-align: right; font-size: clamp(22px, 3.9vw, 31px); }
+  #playerView.bgVideo .line { display: none; text-align: right; font-size: clamp(22px, 3.9vw, 31px); white-space: nowrap; word-break: normal; }
   #playerView.bgVideo .line.current { display: block; font-size: clamp(26px, 4.6vw, 37px); transform: none; }
+  @media (max-width: 559px) {
+    #playerView.bgVideo .line { font-size: clamp(15px, 4.4vw, 22px); }
+    #playerView.bgVideo .line.current { font-size: clamp(17px, 5.2vw, 26px); }
+  }
   #playerView.bgVideo .line.adjacent { display: block; opacity: .55; }
   #playerView.bgVideo .line .bgLine { text-align: right; }
   #plainLyrics { font-size: 19px; font-weight: 600; line-height: 1.9; color: rgba(255,255,255,.85); white-space: pre-wrap; }
@@ -1354,7 +1358,11 @@ async function searchExtraCandidates(title, artist, base, seq, baseFailed) {
 function applyLines(lines, src) {
   if (!lines.length) { toast(src + "に単語同期歌詞がありませんでした"); return; }
   S.lines = lines; S.plainMode = false; S.currentLine = -1;
+  /* new lyrics are not zero-based; clear the 00:00 toggle so it does not
+     apply the previous lyrics' shift to these */
+  S.zeroBased = false; S.zeroShiftMs = 0;
   renderLyrics();
+  renderSubRow();
   $("lyrics").scrollTop = 0;
   toast(src + "の歌詞に切り替えました");
 }
