@@ -1252,7 +1252,7 @@ function selectVideo(i) {
 /* background video (muted, blurred) */
 var bgYt = { player: null, ready: false, loading: false, cuedId: null };
 var bgMode = "thumb";
-try { bgMode = localStorage.getItem("lrchub2bgMode") || "thumb"; } catch (e) {}
+/* default: thumbnail background */
 function applyBgMode() {
   var useVideo = bgMode === "video" && S.mode === "embed" && currentVideo();
   $("bgVideoWrap").classList.toggle("hidden", !useVideo);
