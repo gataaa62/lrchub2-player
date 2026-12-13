@@ -1020,10 +1020,16 @@ function linkOffsetMs() {
 function sourceToLyric(ms) { return ms - linkOffsetMs() + S.userAdjustMs; }
 function lyricToSource(ms) { return ms + linkOffsetMs() - S.userAdjustMs; }
 
+function adjustKey() { return "lrchub2Adjust:" + S.title + "\n" + S.artist; }
 function openPlayer(song) {
   S.title = song.title; S.artist = song.artist;
   S.lines = song.lines; S.plain = song.plain; S.videos = song.videos;
-  S.videoIdx = 0; S.userAdjustMs = 0; S.currentLine = -1; S.follow = true;
+  S.videoIdx = 0; S.currentLine = -1; S.follow = true;
+  S.userAdjustMs = 0;
+  try {
+    var saved = Number(localStorage.getItem(adjustKey()));
+    if (isFinite(saved)) S.userAdjustMs = saved;
+  } catch (e) {}
   S.plainMode = song.lines.length === 0;
   S.mode = song.videos.length > 0 ? "embed" : "audio";
   /* manual-sync button stays hidden normally (user removed it); it only
@@ -1497,7 +1503,10 @@ function renderSubRow() {
   lab.title = "ずれ調整（秒）";
   lab.addEventListener("change", function () {
     var v = Number(lab.value);
-    if (isFinite(v)) S.userAdjustMs = Math.round(v * 1000);
+    if (isFinite(v)) {
+      S.userAdjustMs = Math.round(v * 1000);
+      try { localStorage.setItem(adjustKey(), String(S.userAdjustMs)); } catch (e) {}
+    }
     renderSubRow();
   });
   row.appendChild(lab);
