@@ -95,6 +95,9 @@
   .chrome { transition: opacity .45s ease; }
   #playerView.idle .chrome { opacity: 0; pointer-events: none; }
   #playerView.idle #pHeader { opacity: 1; pointer-events: auto; }
+  @media (max-width: 700px) {
+    #playerView.idle #pHeader { opacity: 0; pointer-events: none; }
+  }
   #videoArea { transition: margin-top .45s ease; }
   #playerView.idle #videoArea { margin-top: 4px; }
   #playerView.idle #lyrics { padding-bottom: 36dvh; }
