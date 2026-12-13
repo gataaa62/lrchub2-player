@@ -1241,7 +1241,7 @@ function seekSourceMs(ms) {
     ensureYtPlayer();
     if (yt.ready && yt.player) {
       var v = currentVideo();
-      yt.player.seekTo(ms / 1000, true);
+      yt.player.seekTo(ms / 1000, false);
       if (!S.playing && yt.pendingPlay) {
         setTimeout(function () { try { yt.player.playVideo(); } catch (e) {} }, 600);
       }
@@ -1253,7 +1253,7 @@ function seekSourceMs(ms) {
           try {
             var now = yt.player.getCurrentTime() * 1000;
             if (Math.abs(now - ms) > 4000 && now < ms - 4000) {
-              yt.player.seekTo(ms / 1000, true);
+              yt.player.seekTo(ms / 1000, false);
               yt.baseMs = ms; yt.baseStamp = performance.now();
             }
           } catch (e) {}
