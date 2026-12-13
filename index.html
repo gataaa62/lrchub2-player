@@ -848,12 +848,9 @@ $("searchForm").addEventListener("submit", async function (ev) {
         videoCount: typeof c.video_count === "number" ? c.video_count : 0
       });
     });
-    if (cands.length === 0) {
-      setStatus("候補が見つかりませんでした。曲名・アーティスト名を変えてお試しください。（" + routeLabel(r.route) + "）");
-    } else {
-      setStatus(cands.length + "件見つかりました。曲を選んでください。（" + routeLabel(r.route) + "）");
-      renderCandidates(cands);
-    }
+    setStatus(cands.length + "件見つかりました。他のサイトも検索しています…（" + routeLabel(r.route) + "）");
+    renderCandidates(cands);
+    searchExtraCandidates(title, artist, cands);
   } catch (err) {
     setStatus("LRCHub2に接続できませんでした。外部ドメインではCORSで直接接続が遮断されるため、下の「接続設定」で自前のプロキシを設定するか、歌詞と動画を直接指定してください。", true);
   } finally {
@@ -868,7 +865,7 @@ function renderCandidates(cands) {
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "cand";
-    var badges = '<span class="badge">取得先: LRCHub2</span>';
+    var badges = '<span class="badge">取得先: ' + esc(c.source || "LRCHub2") + '</span>';
     if (c.hasDynamic) badges += '<span class="badge hot">単語同期</span>';
     else if (c.hasLrc) badges += '<span class="badge">行同期</span>';
     else if (c.hasPlain) badges += '<span class="badge">歌詞のみ</span>';
@@ -878,7 +875,7 @@ function renderCandidates(cands) {
       '<div class="t">' + esc(c.title) + "</div>" +
       '<div class="a">' + esc(c.artist) + (c.album ? " ／ " + esc(c.album) : "") + "</div>" +
       (badges ? '<div class="badges">' + badges + "</div>" : "");
-    btn.addEventListener("click", function () { loadSong(c.title, c.artist); });
+    btn.addEventListener("click", function () { if (c.onClick) c.onClick(); else loadSong(c.title, c.artist); });
     wrap.appendChild(btn);
   });
 }
@@ -1172,6 +1169,114 @@ function scrollToLine(li, smooth) {
 
 
 /* ----- extra lyric sources ----- */
+async function openExtra(title, artist, loader, src) {
+  setStatus(src + "から歌詞を取得しています…");
+  try {
+    var lines = await loader(title, artist);
+    if (!lines || !lines.length) { setStatus(src + "に単語同期歌詞がありませんでした。", true); return; }
+    var videos = [];
+    try {
+      var r = await fetchJson("/api/lyrics", { track: title, artist: artist });
+      videos = parseVideoLinks(r.data);
+    } catch (e) {}
+    openPlayer({ title: title, artist: artist, lines: lines, plain: "", videos: videos });
+  } catch (e) { setStatus(src + "から取得できませんでした。", true); }
+}
+async function linesLyricsPlus(title, artist) {
+  var d = await fetchJsonUrl("https://lyricsplus.binimum.org/v2/lyrics/get?title=" +
+    encodeURIComponent(title) + "&artist=" + encodeURIComponent(artist));
+  return (d.lyrics || []).map(function (l) {
+    return { startMs: l.time, endMs: l.time + (l.duration || 0),
+      words: (l.syllabus || []).map(function (w) {
+        return { startMs: w.time, endMs: w.time + (w.duration || 0), text: w.text };
+      }) };
+  }).filter(function (l) { return l.words.length; });
+}
+async function linesNetEaseById(id) {
+  var l = await fetchJsonUrl(proxyUrl("https://music.163.com/api/song/lyric/v1?id=" + id +
+    "&lv=-1&kv=-1&tv=-1&yv=-1&ytv=-1&yrv=-1"));
+  if (!l.yrc || !l.yrc.lyric) return [];
+  var lines = [];
+  l.yrc.lyric.split(/\n/).forEach(function (line) {
+    var m = /^\[(\d+),(\d+)\](.*)$/.exec(line.trim()); if (!m) return;
+    var words = [], re = /\((\d+),(\d+),0\)([^(]*)/g, w;
+    while ((w = re.exec(m[3])) !== null) {
+      if (w[3]) words.push({ startMs: +w[1], endMs: +w[1] + +w[2], text: w[3] });
+    }
+    if (words.length) lines.push({ startMs: +m[1], endMs: +m[1] + +m[2], words: words });
+  });
+  return lines;
+}
+async function linesKugouByHash(hash) {
+  var c = await fetchJsonUrl(proxyUrl("http://krcs.kugou.com/search?ver=1&man=yes&client=mobi&hash=" + hash));
+  var cand = (c.candidates || [])[0];
+  if (!cand) return [];
+  var l = await fetchJsonUrl(proxyUrl("http://lyrics.kugou.com/download?ver=1&client=pc&id=" + cand.id +
+    "&accesskey=" + cand.accesskey + "&fmt=krc&charset=utf8"));
+  var bin = atob(l.content), bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  var key = [0x40,0x47,0x61,0x77,0x5e,0x32,0x74,0x47,0x51,0x36,0x31,0x2d,0xce,0xd2,0x6e,0x69];
+  var dec = new Uint8Array(bytes.length - 4);
+  for (var j = 4; j < bytes.length; j++) dec[j - 4] = bytes[j] ^ key[(j - 4) % 16];
+  var txt = await new Response(new Blob([dec]).stream()
+    .pipeThrough(new DecompressionStream("deflate"))).text();
+  var lines = [];
+  txt.split(/\n/).forEach(function (line) {
+    var m = /^\[(\d+),(\d+)\](.*)$/.exec(line.trim()); if (!m) return;
+    var words = [], re = /<(\d+),(\d+),0>([^<]*)/g, w;
+    while ((w = re.exec(m[3])) !== null) {
+      if (w[3]) words.push({ startMs: +m[1] + +w[1], endMs: +m[1] + +w[1] + +w[2], text: w[3] });
+    }
+    if (words.length) lines.push({ startMs: +m[1], endMs: +m[1] + +m[2], words: words });
+  });
+  return lines;
+}
+async function linesUnisonById(id) {
+  var d = await fetchJsonUrl("https://unison.betterlyrics.org/lyrics/" + id);
+  var item = d.data || d;
+  var text = item.lyrics || item.text || item.content || "";
+  if (text.indexOf("<tt") >= 0 || item.format === "ttml") {
+    var built = parseTtml(text);
+    return built && built.lines ? built.lines : [];
+  }
+  return [];
+}
+async function searchExtraCandidates(title, artist, base) {
+  var extras = [];
+  var q = (title + " " + artist).trim();
+  try {
+    var d = await fetchJsonUrl(proxyUrl("https://music.163.com/api/cloudsearch/pc?s=" +
+      encodeURIComponent(q) + "&type=1&limit=5"));
+    ((d.result && d.result.songs) || []).forEach(function (song) {
+      var a = (song.ar || []).map(function (x) { return x.name; }).join(", ");
+      extras.push({ title: song.name, artist: a, source: "NetEase", hasDynamic: true,
+        onClick: function () { openExtra(song.name, a, function () { return linesNetEaseById(song.id); }, "NetEase"); } });
+    });
+  } catch (e) {}
+  try {
+    var d2 = await fetchJsonUrl(proxyUrl("http://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword=" +
+      encodeURIComponent(q) + "&page=1&pagesize=5"));
+    ((d2.data && d2.data.info) || []).forEach(function (song) {
+      extras.push({ title: song.songname, artist: song.singername || "", source: "Kugou", hasDynamic: true,
+        onClick: function () { openExtra(song.songname, song.singername || "", function () { return linesKugouByHash(song.hash); }, "Kugou"); } });
+    });
+  } catch (e) {}
+  try {
+    var d3 = await fetchJsonUrl("https://unison.betterlyrics.org/lyrics/search?q=" + encodeURIComponent(q));
+    (d3.data || []).filter(function (x) { return x.syncType === "richsync"; }).slice(0, 5).forEach(function (song) {
+      extras.push({ title: song.song, artist: song.artist || "", source: "Unison", hasDynamic: true,
+        onClick: function () { openExtra(song.song, song.artist || "", function () { return linesUnisonById(song.id); }, "Unison"); } });
+    });
+  } catch (e) {}
+  if (title && artist) {
+    extras.push({ title: title, artist: artist, source: "LyricsPlus", hasDynamic: true,
+      onClick: function () { openExtra(title, artist, linesLyricsPlus, "LyricsPlus"); } });
+  }
+  var all = base.concat(extras);
+  renderCandidates(all);
+  setStatus(all.length + "件見つかりました。曲を選んでください。");
+}
+
 function applyLines(lines, src) {
   if (!lines.length) { toast(src + "に単語同期歌詞がありませんでした"); return; }
   S.lines = lines; S.plainMode = false; S.currentLine = -1;
