@@ -572,7 +572,7 @@ function markBg(words) {
     if (w.text.indexOf("(") >= 0 || w.text.indexOf("（") >= 0) inBg = true;
     var bg = inBg;
     if (w.text.indexOf(")") >= 0 || w.text.indexOf("）") >= 0) inBg = false;
-    return { startMs: w.startMs, endMs: w.endMs, text: w.text, bg: bg };
+    return { startMs: w.startMs, endMs: w.endMs, text: w.text, bg: bg, color: w.color, grad: w.grad };
   });
 }
 function dynamicToKaraoke(entries) {
