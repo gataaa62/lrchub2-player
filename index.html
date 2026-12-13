@@ -953,7 +953,8 @@ function renderLyrics() {
       if (suppressLineClick) return;
       yt.pendingPlay = true;
       seekLyric(line.startMs);
-      play();
+      if (S.mode !== "embed") play();
+      pokeChrome();
       S.follow = true;
       scrollToLine(li, true);
       pokeChrome();
@@ -1241,7 +1242,9 @@ function seekSourceMs(ms) {
     if (yt.ready && yt.player) {
       var v = currentVideo();
       yt.player.seekTo(ms / 1000, true);
-      if (S.playing || yt.pendingPlay) yt.player.playVideo();
+      if (!S.playing && yt.pendingPlay) {
+        setTimeout(function () { try { yt.player.playVideo(); } catch (e) {} }, 600);
+      }
       /* Some mobile players ignore the first seek and restart from 0;
          verify shortly after and seek again once if needed. */
       clearTimeout(yt.seekRetryTimer);
@@ -1251,7 +1254,6 @@ function seekSourceMs(ms) {
             var now = yt.player.getCurrentTime() * 1000;
             if (Math.abs(now - ms) > 4000 && now < ms - 4000) {
               yt.player.seekTo(ms / 1000, true);
-              if (S.playing || yt.pendingPlay) yt.player.playVideo();
               yt.baseMs = ms; yt.baseStamp = performance.now();
             }
           } catch (e) {}
