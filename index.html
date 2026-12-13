@@ -1288,7 +1288,7 @@ setInterval(function () { syncBgPlayer(false); }, 1500);
 $("bgToggleBtn").addEventListener("click", function () {
   bgMode = bgMode === "video" ? "thumb" : "video";
   try { localStorage.setItem("lrchub2bgMode", bgMode); } catch (e) {}
-  applyBgMode();
+  updateVideoArea();
   pokeChrome();
 });
 
