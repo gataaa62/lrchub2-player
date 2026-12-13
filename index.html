@@ -105,8 +105,8 @@
     border: 1px solid rgba(255,255,255,.3); background: rgba(0,0,0,.28); color: #fff; font-size: 12.5px;
     backdrop-filter: blur(6px);
   }
-  #videoArea { position: relative; z-index: 2; display: flex; justify-content: center; padding: 6px 16px 2px; }
-  #videoBox { width: min(100%, calc(34dvh * 16 / 9)); aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; box-shadow: 0 10px 34px rgba(0,0,0,.5); }
+  #videoArea { position: relative; z-index: 2; display: flex; justify-content: center; padding: 0; }
+  #videoBox { width: min(100%, calc(54dvh * 16 / 9)); aspect-ratio: 16 / 9; border-radius: 0; overflow: hidden; background: #000; box-shadow: 0 10px 34px rgba(0,0,0,.5); }
   #videoBox iframe, #videoBox > div { width: 100%; height: 100%; border: 0; display: block; }
   #lyrics {
     position: relative; z-index: 2; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -288,27 +288,27 @@
     <div id="bgShade"></div>
   </div>
 
+  <div id="videoArea" class="hidden">
+    <div id="videoBox"><div id="ytPlayer"></div></div>
+  </div>
+
   <header id="pHeader" class="chrome">
     <img id="pThumb" alt="" />
     <div id="pTitles">
       <div id="pTitle"></div>
       <div id="pArtist"></div>
     </div>
-    <button class="hBtn" id="videoToggleBtn" type="button">動画を隠す</button>
-    <button class="hBtn" id="backBtn" type="button">他の曲を再生</button>
   </header>
 
-  <div id="videoArea" class="hidden">
-    <div id="videoBox"><div id="ytPlayer"></div></div>
-  </div>
 
   <div id="lyrics"></div>
 
   <div id="pControls" class="chrome">
     <div id="modeRow">
       <button class="modeBtn" data-mode="embed" type="button">埋め込み</button>
-      <button class="modeBtn" data-mode="manual" type="button">手動同期</button>
       <button class="modeBtn" data-mode="audio" type="button">音源ファイル</button>
+      <button class="modeBtn" id="videoToggleBtn" type="button">動画を隠す</button>
+      <button class="modeBtn" id="backBtn" type="button">他の曲を再生</button>
     </div>
     <div id="subRow"></div>
     <div id="seekWrap">
