@@ -153,8 +153,9 @@
     text-align: right; overflow: hidden;
     -webkit-mask-image: none; mask-image: none;
   }
-  #playerView.bgVideo .line { display: none; text-align: right; }
-  #playerView.bgVideo .line.current { display: block; }
+  #playerView.bgVideo .line { display: none; text-align: right; font-size: clamp(19px, 3.4vw, 27px); }
+  #playerView.bgVideo .line.current { display: block; font-size: clamp(22px, 4vw, 32px); }
+  #playerView.bgVideo .line.adjacent { display: block; opacity: .55; }
   #playerView.bgVideo .line .bgLine { text-align: right; }
   #plainLyrics { font-size: 19px; font-weight: 600; line-height: 1.9; color: rgba(255,255,255,.85); white-space: pre-wrap; }
   #pControls {
@@ -1608,6 +1609,7 @@ function updateLyrics(lyricMs) {
     S.lineEls.forEach(function (el, i) {
       el.classList.toggle("current", i === idx);
       el.classList.toggle("past", i < idx);
+      el.classList.toggle("adjacent", i === idx - 1 || i === idx + 1);
     });
     if (prev >= 0 && S.wordEls[prev]) {
       S.wordEls[prev].forEach(function (we) {
