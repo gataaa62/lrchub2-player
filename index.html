@@ -1249,8 +1249,9 @@ function seekSourceMs(ms) {
       yt.lastSeekAt = performance.now();
       if (S.playing) yt.wantPlaying = true;
       yt.player.seekTo(ms / 1000, false);
-      if (!S.playing && yt.pendingPlay) {
-        setTimeout(function () { try { yt.player.playVideo(); } catch (e) {} }, 600);
+      if (S.playing || yt.pendingPlay) {
+        yt.wantPlaying = true;
+        try { yt.player.playVideo(); } catch (e) {}
       }
       /* Some mobile players ignore the first seek and restart from 0;
          verify shortly after and seek again once if needed. */
