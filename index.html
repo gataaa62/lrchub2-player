@@ -162,8 +162,8 @@
   @media (orientation: portrait) and (max-width: 700px) {
     #playerView.bgVideo #lyrics { left: 0; right: auto; width: 100vw; padding: 12px 12px 51px 20px; text-align: left; }
     #playerView.bgVideo .line, #playerView.bgVideo .line .bgLine { text-align: left; }
-    #playerView.bgVideo .line { font-size: min(31px, calc((100vw - 36px) / (var(--units, 12) * 1.02))); }
-    #playerView.bgVideo .line.current { font-size: min(37px, calc((100vw - 36px) / (var(--units, 12) * 1.02))); }
+    #playerView.bgVideo .line { font-size: min(31px, var(--fit, 31px)); }
+    #playerView.bgVideo .line.current { font-size: min(37px, var(--fit, 37px)); }
   }
   #plainLyrics { font-size: 19px; font-weight: 600; line-height: 1.9; color: rgba(255,255,255,.85); white-space: pre-wrap; }
   #pControls {
@@ -1149,7 +1149,7 @@ function renderLyrics() {
         units += /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]/.test(ch) ? 1 : (ch === " " ? 0.3 : 0.55);
       }
     });
-    el.style.setProperty("--units", Math.max(units, 1).toFixed(2));
+    el.style.setProperty("--fit", (92 / Math.max(units, 1)).toFixed(2) + "vw");
     var els = [];
     if (mainWords.length > 0) {
       mainWords.forEach(function (w) {
