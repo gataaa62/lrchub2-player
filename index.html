@@ -138,10 +138,10 @@
     .line { font-size: 34px; }
   }
   .line .w { --p: 0%; color: var(--c, inherit); }
-  .line .w.colored { color: color-mix(in srgb, var(--c) 42%, transparent); }
+  .line .w.colored { color: color-mix(in srgb, var(--c) 58%, black); }
   .line.past .w.colored { color: var(--c); }
   .line.current .w {
-    background-image: linear-gradient(90deg, var(--c, #fff) var(--p), color-mix(in srgb, var(--c, #fff) 30%, transparent) var(--p));
+    background-image: linear-gradient(90deg, var(--c, #fff) var(--p), color-mix(in srgb, var(--c, #fff) 46%, black) var(--p));
     -webkit-background-clip: text; background-clip: text; color: transparent;
     text-shadow: none;
   }
@@ -160,7 +160,7 @@
   }
   .line .bgLine { display: block; font-size: .56em; font-weight: 600; color: rgba(205,208,230,.55); margin-top: 3px; }
   .line .bgLine .w {
-    background-image: linear-gradient(90deg, var(--c, #ffffff) var(--p), color-mix(in srgb, var(--c, #ffffff) 30%, transparent) var(--p));
+    background-image: linear-gradient(90deg, var(--c, #ffffff) var(--p), color-mix(in srgb, var(--c, #ffffff) 46%, black) var(--p));
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
   .line .bgLine .w.vgrad {
