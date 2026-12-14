@@ -1003,7 +1003,29 @@ async function loadSong(title, artist) {
   }
 }
 
-/* manual entry */
+/* manual entry: remember the fields so re-picking a revised TTML/LRC
+   file does not mean re-typing the video URL every time */
+var MANUAL_FIELDS = ["manualTitle", "manualArtist", "manualVideo", "manualOffset"];
+function saveManualFields() {
+  try {
+    var data = { zero: $("manualZero").checked };
+    MANUAL_FIELDS.forEach(function (id) { data[id] = $(id).value; });
+    localStorage.setItem("lrchub2Manual", JSON.stringify(data));
+  } catch (e) {}
+}
+(function restoreManualFields() {
+  try {
+    var data = JSON.parse(localStorage.getItem("lrchub2Manual") || "null");
+    if (!data) return;
+    MANUAL_FIELDS.forEach(function (id) {
+      if (typeof data[id] === "string" && data[id]) $(id).value = data[id];
+    });
+    $("manualZero").checked = !!data.zero;
+  } catch (e) {}
+})();
+MANUAL_FIELDS.concat(["manualZero"]).forEach(function (id) {
+  $(id).addEventListener("change", saveManualFields);
+});
 $("manualFile").addEventListener("change", function () {
   var f = this.files && this.files[0];
   if (!f) return;
@@ -1013,12 +1035,22 @@ $("manualFile").addEventListener("change", function () {
     if (!$("manualTitle").value.trim()) {
       $("manualTitle").value = f.name.replace(/\.[^.]+$/, "");
     }
+    /* subtitle-derived files are often named by video ID
+       (e.g. F61eDAXtmnw_nofurigana3.ttml): fill the video from it */
+    var base = f.name.replace(/\.[^.]+$/, "");
+    var cand = base.length === 11 ? base : base.split(/[._]/)[0];
+    if (/^[A-Za-z0-9_-]{11}$/.test(cand) && /[0-9]/.test(cand) &&
+        /[A-Z]/.test(cand) && /[a-z]/.test(cand)) {
+      $("manualVideo").value = "https://youtu.be/" + cand;
+    }
+    saveManualFields();
     setStatus("「" + f.name + "」を読み込みました。");
   };
   reader.onerror = function () { setStatus("ファイルを読み込めませんでした。", true); };
   reader.readAsText(f);
 });
 $("manualPlayBtn").addEventListener("click", function () {
+  saveManualFields();
   var lrc = $("manualLrc").value;
   var looksTtml = /<\s*(\?xml|tt[\s>]|p\s[^>]*begin\s*=)/.test(lrc);
   var built = (looksTtml && parseTtml(lrc)) || buildLines(lrc, lrc, "", "");
