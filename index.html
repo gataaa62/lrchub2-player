@@ -147,12 +147,12 @@
   }
   /* muse:gradient angle 0: top half color1, bottom half color2 */
   .line .w.vgrad {
-    background-image: linear-gradient(180deg, rgba(0,0,0,.48), rgba(0,0,0,.48)),
+    background-image: linear-gradient(180deg, rgba(0,0,0,.42), rgba(0,0,0,.42)),
       linear-gradient(180deg, var(--c1) 50%, var(--c2) 50%);
     -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
   }
   .line.current .w.vgrad {
-    background-image: linear-gradient(90deg, transparent var(--p), rgba(0,0,0,.6) var(--p)),
+    background-image: linear-gradient(90deg, transparent var(--p), rgba(0,0,0,.54) var(--p)),
       linear-gradient(180deg, var(--c1) 50%, var(--c2) 50%);
   }
   .line.past .w.vgrad {
@@ -164,7 +164,7 @@
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
   .line .bgLine .w.vgrad {
-    background-image: linear-gradient(90deg, transparent var(--p), rgba(0,0,0,.6) var(--p)),
+    background-image: linear-gradient(90deg, transparent var(--p), rgba(0,0,0,.54) var(--p)),
       linear-gradient(180deg, var(--c1) 50%, var(--c2) 50%);
   }
 
@@ -1024,6 +1024,7 @@ function saveManualFields() {
   } catch (e) {}
 })();
 MANUAL_FIELDS.concat(["manualZero"]).forEach(function (id) {
+  $(id).addEventListener("input", saveManualFields);
   $(id).addEventListener("change", saveManualFields);
 });
 $("manualFile").addEventListener("change", function () {
