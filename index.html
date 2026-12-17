@@ -759,6 +759,36 @@ function parseTtml(xml) {
   try {
     var doc = new DOMParser().parseFromString(xml, "text/xml");
     if (doc.querySelector("parsererror")) return null;
+    /* <style>方式: headの <style xml:id=".." tts:color/muse:gradient> 定義を集め、
+       style="id" 参照から色を引く (TTML色付けツール / YTM-Immersion と同じ形) */
+    var styleDefs = {};
+    var styleEls = doc.getElementsByTagName("style");
+    for (var si = 0; si < styleEls.length; si++) {
+      var se = styleEls[si];
+      var sid = se.getAttribute("xml:id") || se.getAttribute("id");
+      if (!sid) continue;
+      styleDefs[sid] = {
+        color: se.getAttribute("tts:color") || se.getAttribute("color") || null,
+        grad: se.getAttribute("muse:gradient") || null,
+        ref: se.getAttribute("style") || null
+      };
+    }
+    var styleOf = function (el) {
+      var ref = el.getAttribute("style");
+      if (!ref) return null;
+      var ids = ref.split(/\s+/), found = null;
+      for (var ri = 0; ri < ids.length; ri++) {
+        var curId = ids[ri], cur = styleDefs[curId], seen = {};
+        while (cur && !seen[curId]) {
+          seen[curId] = true;
+          if (cur.color || cur.grad) { found = cur; break; }
+          if (!cur.ref) break;
+          curId = cur.ref.split(/\s+/)[0];
+          cur = styleDefs[curId];
+        }
+      }
+      return found;
+    };
     var ps = doc.getElementsByTagName("p");
     var lines = [];
     for (var i = 0; i < ps.length; i++) {
@@ -777,10 +807,15 @@ function parseTtml(xml) {
             }
           } else if (ch.nodeType === 1) {
             var role = ch.getAttribute("ttm:role") || ch.getAttribute("role") || "";
+            var ownGrad = ch.getAttribute("muse:gradient");
             var ownColor = ch.getAttribute("tts:color") || ch.getAttribute("color");
+            if (!ownColor && !ownGrad) {
+              var st = styleOf(ch);
+              if (st) { ownColor = st.color; ownGrad = st.grad; }
+            }
             var chColor = ownColor || color;
-            var chGrad = ch.getAttribute("muse:gradient") || grad;
-            var chExplicit = ownColor ? !ch.getAttribute("muse:gradient") : explicit;
+            var chGrad = ownGrad || grad;
+            var chExplicit = ownColor ? !ownGrad : explicit;
             var isBg = bg || role === "x-bg";
             var b = parseTtmlTime(ch.getAttribute("begin"));
             var e = parseTtmlTime(ch.getAttribute("end"));
@@ -798,7 +833,13 @@ function parseTtml(xml) {
         }
       };
       var pRole = p.getAttribute("ttm:role") || "";
-      walk(p, pRole === "x-bg", p.getAttribute("tts:color") || p.getAttribute("color") || null, p.getAttribute("muse:gradient") || null, false);
+      var pColor = p.getAttribute("tts:color") || p.getAttribute("color") || null;
+      var pGrad = p.getAttribute("muse:gradient") || null;
+      if (!pColor && !pGrad) {
+        var pst = styleOf(p);
+        if (pst) { pColor = pst.color; pGrad = pst.grad; }
+      }
+      walk(p, pRole === "x-bg", pColor, pGrad, false);
       /* angle 0 gradient: vertical split, top half first color, bottom half second */
       words.forEach(function (w) {
         if (!w.grad) return;
