@@ -391,6 +391,7 @@
       <button class="modeBtn" id="videoToggleBtn" type="button">動画を隠す</button>
       <button class="modeBtn" id="backBtn" type="button">他の曲を再生</button>
       <button class="modeBtn" id="bgToggleBtn" type="button">背景: サムネ</button>
+      <button class="modeBtn" id="fullscreenBtn" type="button">全画面</button>
     </div>
     <div id="subRow"></div>
     <div id="seekWrap">
@@ -1797,6 +1798,29 @@ $("bgToggleBtn").addEventListener("click", function () {
   updateVideoArea();
   pokeChrome();
 });
+
+$("fullscreenBtn").addEventListener("click", function () {
+  var doc = document;
+  var el = doc.documentElement;
+  try {
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc);
+    } else if (el.requestFullscreen) {
+      el.requestFullscreen();
+    } else if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+    } else {
+      toast("このブラウザでは全画面にできません");
+    }
+  } catch (e) { toast("全画面にできませんでした"); }
+  pokeChrome();
+});
+function updateFullscreenBtn() {
+  var on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  $("fullscreenBtn").textContent = on ? "全画面解除" : "全画面";
+}
+document.addEventListener("fullscreenchange", updateFullscreenBtn);
+document.addEventListener("webkitfullscreenchange", updateFullscreenBtn);
 
 $("videoToggleBtn").addEventListener("click", function () {
   S.videoShown = !S.videoShown;
